@@ -64,7 +64,7 @@ The current candidate issues cover:
 
 - lifecycle and power state: app-running triggers, false power transitions, polling disabling or stalling, and transitions stuck in progress;
 - power commands and connectivity: unreliable Wake-on-LAN, power-off turning a TV on, and secure-connection pairing failures;
-- Flow and feature gaps: missing change-channel support and a Frame Art Mode condition;
+- Flow and feature gaps: missing change-channel support, a Frame Art Mode condition, and Frame power off only toggling Art Mode;
 - integrations and media control: incomplete installed-app discovery, SmartThings input-source failures, unavailable volume setting, and unauthorized YouTube launch.
 
 Before implementing any task, prove the reported bug with a focused regression test that fails for the expected reason. If automated reproduction is impossible, implementation is allowed only when the defect is otherwise certain from deterministic code, manifest, protocol, or reproduced hardware evidence. Document that evidence in the task and GitHub issue. If neither standard is met, keep the item as an investigation and do not change production code or claim it as fixed.
