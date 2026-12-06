@@ -22,7 +22,7 @@ Only [`drivers/Samsung/`](drivers/Samsung/) is maintained. [`drivers/SamsungEncr
 ## Runtime and tooling
 
 - Use Node 24.16.0 as specified by `.nvmrc`. The project uses Homey SDK v3, TypeScript 6, npm, ESLint flat config, and Prettier 3.
-- Install root dependencies with `npm ci`. The `@balmli/homey-samsung-encryption` package is resolved through GitHub Packages; configure authentication outside the repository when a clean local install needs it. Never commit a token.
+- Install root dependencies with `npm ci`. All dependencies, including `@balmli/homey-samsung-encryption`, come from the public npm registry, so no token is needed.
 - `cmd/` is a separate CLI package with its own package manifest, lockfile, TypeScript config, and lifecycle. Do not update it as a side effect of root app tooling or dependency work.
 - Do not upgrade dependencies, change the Node baseline, migrate the test framework, or convert module systems as part of an unrelated change.
 
@@ -105,7 +105,7 @@ Before implementing any task, prove the reported bug with a focused regression t
 
 ## Security and privacy
 
-- Never commit SmartThings tokens, Samsung pairing tokens, GitHub Packages tokens, device identifiers, MAC addresses, IP addresses, captured traffic, populated `env.json`, or diagnostic data identifying a user's home.
+- Never commit SmartThings tokens, Samsung pairing tokens, npm or GitHub tokens, device identifiers, MAC addresses, IP addresses, captured traffic, populated `env.json`, or diagnostic data identifying a user's home.
 - Never log authentication tokens or complete credential-bearing URLs. Redact secrets in diagnostics and fixtures.
 - Do not broaden TLS bypasses, network permissions, or remote access behavior without an explicit requirement and explanation.
 - Tests must not contact a contributor's TV, Samsung account, Homey, or LAN by default. Mock network and Homey APIs for deterministic unit tests.
