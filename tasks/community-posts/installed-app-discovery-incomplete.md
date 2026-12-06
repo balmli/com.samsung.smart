@@ -4,7 +4,7 @@ Status: Candidate bug or small enhancement
 
 Area: Maintained `Samsung` driver application discovery
 
-Related: [GitHub issue #84](https://github.com/balmli/com.samsung.smart/issues/84) adds a typed custom app ID as a workaround; discovery itself is still open.
+Related: [GitHub issue #84](https://github.com/balmli/com.samsung.smart/issues/84) adds a typed custom app ID as a workaround ([PR #85](https://github.com/balmli/com.samsung.smart/pull/85)); discovery itself is still open.
 
 ## Problem
 
