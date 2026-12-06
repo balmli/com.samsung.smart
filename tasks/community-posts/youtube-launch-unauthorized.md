@@ -1,11 +1,8 @@
 # Launching YouTube or a YouTube video returns “application request must be authorized”
 
-Status: Candidate bug
+Status: Fix implemented for app launch — [GitHub issue #78](https://github.com/balmli/com.samsung.smart/issues/78), [PR #81](https://github.com/balmli/com.samsung.smart/pull/81). Video launch still open.
 
 Area: Maintained `Samsung` driver application launching
-
-GitHub issue: https://github.com/balmli/com.samsung.smart/issues/78
-Pull request: https://github.com/balmli/com.samsung.smart/pull/81
 
 ## Problem
 

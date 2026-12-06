@@ -1,6 +1,6 @@
 # SmartThings input-source list is empty or source changes fail
 
-Status: Candidate bug
+Status: Candidate bug — [GitHub issue #79](https://github.com/balmli/com.samsung.smart/issues/79), needs a sanitized SmartThings `/status` response from an affected TV
 
 Area: Maintained `Samsung` driver and SmartThings integration
 
@@ -23,6 +23,7 @@ This is the most frequently repeated report. After enabling SmartThings and ente
 - `lib/SmartThings.ts#getStInputSources()` assumes `components.main.mediaInputSource.supportedInputSources.value` exists and returns `[]` for every error.
 - Returning an empty list hides whether the problem is authentication, device matching, a changed SmartThings status shape, or a TV without that capability.
 - SmartThings device matching depends on exact Homey setting name/model matches and a capability filter that should be reviewed.
+- Newer TVs may expose inputs under `samsungvd.mediaInputSource` (`supportedInputSourcesMap`) instead of `mediaInputSource`; unconfirmed.
 - `setStInputSource()` accepts only HTTP 200 and assumes a particular error response shape.
 
 ## Expected behavior
