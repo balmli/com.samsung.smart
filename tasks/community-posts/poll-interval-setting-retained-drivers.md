@@ -1,6 +1,7 @@
 # Changing the poll interval fails on encrypted and legacy TVs
 
 Status: Fix implemented — [GitHub issue #82](https://github.com/balmli/com.samsung.smart/issues/82)
+Pull request: [#83](https://github.com/balmli/com.samsung.smart/pull/83)
 
 Area: Retained `SamsungEncrypted` and `SamsungLegacy` drivers (change approved by the maintainer)
 
