@@ -5,6 +5,7 @@ Status: Candidate bug
 Area: Maintained `Samsung` driver application launching
 
 GitHub issue: https://github.com/balmli/com.samsung.smart/issues/78
+Pull request: https://github.com/balmli/com.samsung.smart/pull/81
 
 ## Problem
 
