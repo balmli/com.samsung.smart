@@ -604,8 +604,8 @@ export class SamsungBase implements SamsungClient {
     }
 
     modelClass(model: string, platformModel?: string): string | undefined {
-        const tizenPattern = new RegExp('[U|E|N]+\\d+[J]([S|U|No|P])?\\d+([W|K|B|U|T])?');
-        const sakepPattern = new RegExp('[U|E|N]+\\d+[H]([S|U|No|P])?\\d+([W|K|B|U|T])?');
+        const tizenPattern = new RegExp('[U|E|N|A]+\\d+[J]([S|U|No|P])?\\d+([W|K|B|U|T])?');
+        const sakepPattern = new RegExp('[U|E|N|A]+\\d+[H]([S|U|No|P])?\\d+([W|K|B|U|T])?');
         if (model && tizenPattern.test(model)) {
             return 'tizen';
         }

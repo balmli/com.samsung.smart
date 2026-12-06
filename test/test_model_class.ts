@@ -45,6 +45,15 @@ describe("modelClass", function () {
             });
         });
 
+        it("region prefixes", function () {
+            // Asian/Australian (UA) and QLED (QA/QE/QN) model names, e.g. UA55JU6700 (#77)
+            expect(samsungClient.modelClass('UA55JU6700')).to.eql('tizen');
+            expect(samsungClient.modelClass('UA40J5200')).to.eql('tizen');
+            expect(samsungClient.modelClass('UA55JS8000')).to.eql('tizen');
+            expect(samsungClient.modelClass('UA48H6400')).to.eql('sakep');
+            expect(samsungClient.modelClass('UA55HU7000')).to.eql('sakep');
+        });
+
         it("evolution kit", function () {
             // UE46ES8000 upgraded with a SEK-2000 Evolution Kit (2014 / H series platform)
             expect(samsungClient.modelClass('UE46ES8000', '14_GOLFP_SEK_E')).to.eql('sakep');
