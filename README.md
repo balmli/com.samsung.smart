@@ -230,6 +230,11 @@ Some TVs use a different type of pairing, and are therefore not supported at the
 
 ## Release Notes:
 
+#### 2.2.3
+
+- Encrypted driver now supports TVs upgraded with an Evolution Kit (e.g. ES-series with SEK-2000), detected via the Model field
+- The encryption library is now installed from npmjs
+
 #### 2.2.2
 
 - Improved power-state polling reliability for newer Samsung TVs
