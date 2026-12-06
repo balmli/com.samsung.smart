@@ -44,5 +44,15 @@ describe("modelClass", function () {
                 expect(samsungClient.modelClass(model)).to.eql('tizen');
             });
         });
+
+        it("evolution kit", function () {
+            // UE46ES8000 upgraded with a SEK-2000 Evolution Kit (2014 / H series platform)
+            expect(samsungClient.modelClass('UE46ES8000', '14_GOLFP_SEK_E')).to.eql('sakep');
+            // The model name wins when it matches
+            expect(samsungClient.modelClass('UE48J6300', '14_GOLFP_SEK_E')).to.eql('tizen');
+            // Not upgraded
+            expect(samsungClient.modelClass('UE46ES8000')).to.eql(undefined);
+            expect(samsungClient.modelClass('UE46ES8000', '12_ECHOP_EU')).to.eql(undefined);
+        });
     });
 });

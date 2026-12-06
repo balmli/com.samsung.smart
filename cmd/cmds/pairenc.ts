@@ -40,7 +40,7 @@ export const handler = async (argv: Arguments<Options>): Promise<void> => {
         }
 
         const modelName = info.ModelName;
-        const modelClass = client.modelClass(modelName);
+        const modelClass = client.modelClass(modelName, info.Model);
         if (!modelClass) {
             throw new Error(`This is a ${modelName} model. Only H, HU, J, JU and JS models`);
         }
