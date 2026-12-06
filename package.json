@@ -34,7 +34,7 @@
     "node-ssdp-lite": "0.2.0",
     "p-queue": "6.6.2",
     "wake_on_lan": "1.0.0",
-    "ws": "8.12.0",
+    "ws": "8.23.1",
     "xml2json-light": "1.0.6"
   },
   "devDependencies": {
@@ -45,12 +45,18 @@
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.12.0",
     "chai": "^4.5.0",
-    "eslint": "^10.7.0",
+    "eslint": "^10.16.0",
     "globals": "^17.7.0",
-    "mocha": "^11.7.6",
+    "mocha": "^12.0.3",
     "prettier": "^3.9.5",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.64.0"
+    "typescript-eslint": "^8.74.0"
+  },
+  "overrides": {
+    "mocha": {
+      "glob": "^14.0.7",
+      "minimatch": "^11.0.10"
+    }
   }
 }
