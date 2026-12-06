@@ -40,7 +40,7 @@ module.exports = class SamsungEncryptedDriver extends BaseDriver {
 
             const deviceName = info.DeviceName;
             const modelName = info.ModelName;
-            const modelClass = this.samsungClient.modelClass(modelName);
+            const modelClass = this.samsungClient.modelClass(modelName, info.Model);
             if (!modelClass) {
                 throw new Error(this.homey.__('pair.encrypted.invalid_model', {modelName} ));
             }

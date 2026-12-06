@@ -139,9 +139,11 @@ export interface SamsungClient {
 
     /**
      * Checks the model class for Encrypted Samsung TVs.
-     * @param model
+     * @param model the model name, e.g. UE48H6400 (ModelName from /ms/1.0/)
+     * @param platformModel the platform model code, e.g. 14_GOLFP_SEK_E (Model from /ms/1.0/).
+     *        Used as a fallback for TVs upgraded with an Evolution Kit, which still report the original model name.
      */
-    modelClass(model: string): string | undefined;
+    modelClass(model: string, platformModel?: string): string | undefined;
 }
 
 export class SamsungBase implements SamsungClient {
@@ -601,10 +603,21 @@ export class SamsungBase implements SamsungClient {
         return Buffer.from(aStr).toString('base64');
     }
 
-    modelClass(model: string): string | undefined {
+    modelClass(model: string, platformModel?: string): string | undefined {
         const tizenPattern = new RegExp('[U|E|N]+\\d+[J]([S|U|No|P])?\\d+([W|K|B|U|T])?');
         const sakepPattern = new RegExp('[U|E|N]+\\d+[H]([S|U|No|P])?\\d+([W|K|B|U|T])?');
-        return tizenPattern.test(model) ? 'tizen' : sakepPattern.test(model) ? 'sakep' : undefined;
+        if (model && tizenPattern.test(model)) {
+            return 'tizen';
+        }
+        if (model && sakepPattern.test(model)) {
+            return 'sakep';
+        }
+        // TVs upgraded with an Evolution Kit (e.g. an ES8000 with a SEK-2000) keep their original model name,
+        // but report the platform of the kit in the Model field, e.g. "14_GOLFP_SEK_E" for the 2014 (H series) platform.
+        if (platformModel && /^14_/.test(platformModel)) {
+            return 'sakep';
+        }
+        return undefined;
     }
 
     _delay(ms: number) {
