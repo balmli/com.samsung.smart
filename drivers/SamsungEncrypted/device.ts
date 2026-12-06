@@ -42,8 +42,7 @@ module.exports = class SamsungEncryptedDevice extends BaseDevice {
         changedKeys: string[];
     }): Promise<string | void> {
         if (changedKeys.includes('poll_interval')) {
-            // @ts-ignore
-            this.addPollDevice(newSettings.poll_interval);
+            this.schedulePowerStatePolling((newSettings as {poll_interval: number}).poll_interval);
         }
     }
 
