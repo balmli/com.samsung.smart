@@ -2,6 +2,8 @@ import {DeviceSettings} from '../../lib/types';
 import {BaseDevice} from '../../lib/BaseDevice';
 import {SmartThingsClientImpl} from '../../lib/SmartThings';
 import {SamsungClientImpl} from './SamsungClient';
+import {customAppIdResult} from '../../lib/customAppId';
+import {FlowCard} from 'homey';
 
 module.exports = class SamsungDevice extends BaseDevice {
     pairRetries: number = 3;
@@ -130,6 +132,17 @@ module.exports = class SamsungDevice extends BaseDevice {
         this.wakeRetries = 0;
         this.clearOnOffPolling();
         this.clearOnOffTimeout();
+    }
+
+    // Lets users launch apps that are missing from the list by typing their app ID.
+    async onAppAutocomplete(query: string, args: any): Promise<FlowCard.ArgumentAutocompleteResults> {
+        const results = await super.onAppAutocomplete(query, args);
+        const custom = customAppIdResult(
+            query,
+            this.samsungClient.getApps() || [],
+            this.homey.__('flow.custom_app_id'),
+        );
+        return custom ? [...results, custom] : results;
     }
 
     async onSettings({
