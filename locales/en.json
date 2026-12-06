@@ -80,5 +80,8 @@
       "no_tvs": "Found no TVs with the SmartThings API.",
       "failed_changing_input_source": "Changing input source failed: __message__ (__statusCode__ __statusMessage__)"
     }
+  },
+  "flow": {
+    "custom_app_id": "Custom app ID"
   }
 }

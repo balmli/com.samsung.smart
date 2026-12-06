@@ -4,6 +4,8 @@ Status: Candidate bug or small enhancement
 
 Area: Maintained `Samsung` driver application discovery
 
+Related: [GitHub issue #84](https://github.com/balmli/com.samsung.smart/issues/84) adds a typed custom app ID as a workaround; discovery itself is still open.
+
 ## Problem
 
 Users cannot select installed regional apps such as Canal Digitaal, SVT Play, or TV4 Play. Plex and Prime Video are present for some users but fail to launch. Several users request using the TV or SmartThings as the authoritative installed-app list instead of relying on static IDs.
@@ -14,6 +16,7 @@ Users cannot select installed regional apps such as Canal Digitaal, SVT Play, or
 - [#529](https://community.homey.app/t/app-pro-samsung-smarttv/10019/529)
 - [#544](https://community.homey.app/t/app-pro-samsung-smarttv/10019/544)
 - [#554](https://community.homey.app/t/app-pro-samsung-smarttv/10019/554), [#555](https://community.homey.app/t/app-pro-samsung-smarttv/10019/555), [#565](https://community.homey.app/t/app-pro-samsung-smarttv/10019/565), and [#571](https://community.homey.app/t/app-pro-samsung-smarttv/10019/571)
+- [#564](https://community.homey.app/t/app-pro-samsung-smarttv/10019/564) (Prime Video) and [#681](https://community.homey.app/t/app-pro-samsung-smarttv/10019/681) (Tele2 Play)
 
 ## Current code observations
 
