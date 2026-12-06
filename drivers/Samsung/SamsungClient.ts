@@ -8,6 +8,11 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         return statusCode === 401 ? this.device?.homey.__('errors.app_request_401') : undefined;
     }
 
+    // Newer TVs answer 403 for some DIAL apps (e.g. YouTube), but launch them by Samsung app ID.
+    protected shouldFallBackFromDial(err: any): boolean {
+        return err === this.device?.homey.__('errors.app_request_403');
+    }
+
     getUri(ipAddress?: string) {
         return `http://${ipAddress || this.config.getSetting(DeviceSettings.ipaddress)}:${this.port}/api/v2/`;
     }
