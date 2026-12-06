@@ -236,9 +236,6 @@ Some TVs use a different type of pairing, and are therefore not supported at the
 - YouTube launch retries with the Samsung app ID when the TV answers 403
 - Fixed changing the poll interval for encrypted and legacy TVs
 - Encrypted driver accepts UA/QA model names (e.g. UA55JU6700)
-
-#### 2.2.3
-
 - Encrypted driver now supports TVs upgraded with an Evolution Kit (e.g. ES-series with SEK-2000), detected via the Model field
 - The encryption library is now installed from npmjs
 

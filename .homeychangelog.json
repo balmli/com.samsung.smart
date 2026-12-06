@@ -1,9 +1,6 @@
 {
   "2.3.0": {
-    "en": "Launch app accepts a typed app ID for apps missing from the list. YouTube launches retry with the Samsung app ID when the TV refuses them. Changing the poll interval works again for encrypted and legacy TVs, and the encrypted driver accepts UA/QA model names."
-  },
-  "2.2.3": {
-    "en": "Samsung TVs upgraded with an Evolution Kit (e.g. ES-series with SEK-2000) are now supported by the encrypted driver. The encryption library is now installed from npmjs."
+    "en": "Launch app accepts a typed app ID for apps missing from the list. YouTube launches retry with the Samsung app ID when the TV refuses them. Changing the poll interval works again for encrypted and legacy TVs. The encrypted driver accepts UA/QA model names and TVs upgraded with an Evolution Kit (e.g. ES-series with SEK-2000). The encryption library is now installed from npmjs."
   },
   "2.2.2": {
     "en": "Improved power-state polling and transition recovery for newer Samsung TVs. Turning off an already-off TV no longer sends a toggle command, slow successful power changes no longer trigger Homey's 10-second timeout, and application-launch authorization errors are clearer."
