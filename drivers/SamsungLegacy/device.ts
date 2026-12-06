@@ -33,8 +33,7 @@ module.exports = class SamsungLegacyDevice extends BaseDevice {
             this.updateMacAddress(newSettings.ipaddress);
         }
         if (changedKeys.includes('poll_interval')) {
-            // @ts-ignore
-            this.addPollDevice(newSettings.poll_interval);
+            this.schedulePowerStatePolling((newSettings as {poll_interval: number}).poll_interval);
         }
     }
 
