@@ -165,6 +165,13 @@ export class SamsungBase implements SamsungClient {
         return undefined;
     }
 
+    /**
+     * Whether a failed DIAL request (other than 404) should fall back to the Samsung app ID.
+     */
+    protected shouldFallBackFromDial(err: any): boolean {
+        return false;
+    }
+
     constructor({
         device,
         config,
@@ -479,7 +486,7 @@ export class SamsungBase implements SamsungClient {
                 );
             } catch (err: any) {
                 this.logger.info('applicationCmd DIAL app', err);
-                if (err !== notFoundError) {
+                if (err !== notFoundError && !(app.appId && this.shouldFallBackFromDial(err))) {
                     throw err;
                 }
             }

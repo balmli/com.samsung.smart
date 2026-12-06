@@ -4,6 +4,8 @@ Status: Candidate bug
 
 Area: Maintained `Samsung` driver application launching
 
+GitHub issue: https://github.com/balmli/com.samsung.smart/issues/78
+
 ## Problem
 
 Launching Netflix and other apps works, while the YouTube Flow action or YouTube app launch repeatedly fails with an authorization error across multiple Frame and non-Frame model years.
@@ -16,6 +18,9 @@ Launching Netflix and other apps works, while the YouTube Flow action or YouTube
 - [#663](https://community.homey.app/t/app-pro-samsung-smarttv/10019/663)
 
 ## Current code observations
+
+- Certain from code: `applicationCmd()` tries DIAL (`:8080/ws/apps/YouTube`) first and only fell back to the Samsung app ID on 404, so a 403 from DIAL never reached `/api/v2/applications/111299001912`. The maintained driver now also falls back on 403 when the app has a Samsung app ID (regression test in `test/test_application_launch_errors.ts`).
+- Still open: the "Launch video on YouTube" action has no app ID to fall back to, and whether the app-ID launch succeeds on current TVs is unverified on hardware.
 
 - `lib/SamsungBase.ts#launchYouTube()` launches a DIAL-style `{dialId: 'YouTube'}` target with `v=<videoId>` data.
 - `lib/apps.ts` also contains a Samsung app ID for YouTube.
