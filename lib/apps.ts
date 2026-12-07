@@ -65,4 +65,5 @@ export const appCodes = [
     {name: 'Vizbee', appId: '3201602007868', dialId: ''},
     {name: 'YouTube', appId: '111299001912', dialId: 'YouTube'},
     {name: 'YuppTV', appId: '3201601007492', dialId: ''},
+    {name: 'Zattoo', appId: '111299001432', dialId: ''},
 ];
