@@ -234,6 +234,46 @@
         ]
       },
       {
+        "id": "set_art_mode",
+        "title": {
+          "en": "Set Art Mode"
+        },
+        "titleFormatted": {
+          "en": "Set Art Mode [[art_mode]]"
+        },
+        "hint": {
+          "en": "For Frame TVs with 'Frame TV support' enabled in Advanced settings. The TV must be on or in Art Mode."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=Samsung"
+          },
+          {
+            "name": "art_mode",
+            "title": {
+              "en": "Art Mode"
+            },
+            "type": "dropdown",
+            "values": [
+              {
+                "id": "on",
+                "label": {
+                  "en": "On"
+                }
+              },
+              {
+                "id": "off",
+                "label": {
+                  "en": "Off"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
         "id": "set_input_source",
         "title": {
           "en": "Set input source"
@@ -296,6 +336,38 @@
                 }
               }
             ]
+          }
+        ]
+      },
+      {
+        "id": "turn_off_holding_power",
+        "title": {
+          "en": "Turn off by holding the power button"
+        },
+        "titleFormatted": {
+          "en": "Turn off by holding the power button for [[seconds]] seconds"
+        },
+        "hint": {
+          "en": "Works like a long press on the remote's power button. Use this to turn a Frame TV fully off from Art Mode. Try 3 seconds first."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=Samsung"
+          },
+          {
+            "name": "seconds",
+            "type": "number",
+            "title": {
+              "en": "Seconds"
+            },
+            "placeholder": {
+              "en": "3"
+            },
+            "min": 1,
+            "max": 10,
+            "step": 0.5
           }
         ]
       },

@@ -1,9 +1,15 @@
+import {randomUUID} from 'crypto';
+
 import {DEFAULT_NAME, DeviceSettings} from '../../lib/types';
 import {SamsungBase, SamsungClient} from '../../lib/SamsungBase';
 
 const WebSocket = require('ws');
 
+const ART_CHANNEL = 'com.samsung.art-app';
+
 export class SamsungClientImpl extends SamsungBase implements SamsungClient {
+    artRequestTimeout = 10000;
+
     protected getApplicationRequestError(statusCode: number): string | undefined {
         return statusCode === 401 ? this.device?.homey.__('errors.app_request_401') : undefined;
     }
@@ -154,24 +160,100 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         }
     }
 
-    async artMode(onOff: boolean): Promise<any> {
+    // Frame TVs take Art Mode requests on their own websocket channel. The TV answers ms.channel.ready when it
+    // accepts requests, and replies to each request with a d2d_service_message carrying the request id.
+    async artMode(onOff: boolean): Promise<void> {
         if (!this.config.getSetting(DeviceSettings.frameTVSupport)) {
             throw new Error(this.device?.homey.__('errors.frame_is_not_supported'));
         }
-        const homeyIpAddress = await this.homeyIpUtil.getHomeyIpAddress(this.device!.homey);
-        return this.connectAndSend({
-            method: 'ms.channel.emit',
-            params: {
-                event: 'art_app_request',
-                to: 'host',
-                clientIp: homeyIpAddress,
-                deviceName: this.base64Encode(DEFAULT_NAME),
-                data: JSON.stringify({
-                    id: this.getId(),
-                    value: onOff ? 'on' : 'off',
-                    request: 'set_artmode_status',
-                }),
-            },
+        await this.sendArtRequest({request: 'set_artmode_status', value: onOff ? 'on' : 'off'});
+    }
+
+    protected createWebSocket(uri: string): any {
+        return new WebSocket(uri, {
+            rejectUnauthorized: false,
+        });
+    }
+
+    private sendArtRequest(request: Record<string, any>): Promise<any> {
+        const id = randomUUID();
+        const tokenAuthSupport = this.config.getSetting(DeviceSettings.tokenAuthSupport);
+        const token = this.config.getSetting(DeviceSettings.token);
+        const uri = this.getWsUri(tokenAuthSupport, token, ART_CHANNEL);
+
+        return new Promise((resolve, reject) => {
+            let finished = false;
+            let timeout: any;
+            const ws = this.createWebSocket(uri);
+
+            const finish = (err?: Error, result?: any) => {
+                if (finished) {
+                    return;
+                }
+                finished = true;
+                this.device?.homey.clearTimeout(timeout);
+                try {
+                    ws.close();
+                } catch (closeErr: any) {
+                    this.logger.verbose('artRequest: close failed', closeErr);
+                }
+                if (err) {
+                    this.logger.info(`artRequest: ${request.request} failed`, err.message);
+                    reject(err);
+                } else {
+                    this.logger.info(`artRequest: ${request.request} done`);
+                    resolve(result);
+                }
+            };
+            const failed = (message: string) =>
+                finish(new Error(this.device?.homey.__('errors.frame.art_mode_failed', {message})));
+
+            timeout = this.device?.homey.setTimeout(
+                () => finish(new Error(this.device?.homey.__('errors.frame.art_mode_timeout'))),
+                this.artRequestTimeout,
+            );
+
+            ws.on('message', (response: any) => {
+                let data: any;
+                try {
+                    data = JSON.parse(Buffer.isBuffer(response) ? response.toString() : response);
+                } catch (err: any) {
+                    return;
+                }
+                this.logger.verbose('artRequest: message', data.event);
+                if (data.event === 'ms.channel.ready') {
+                    this.logger.info('artRequest', request);
+                    ws.send(
+                        JSON.stringify({
+                            method: 'ms.channel.emit',
+                            params: {
+                                event: 'art_app_request',
+                                to: 'host',
+                                data: JSON.stringify({...request, id, request_id: id}),
+                            },
+                        }),
+                    );
+                } else if (data.event === 'ms.channel.unauthorized') {
+                    failed('unauthorized');
+                } else if (data.event === 'd2d_service_message') {
+                    let payload: any;
+                    try {
+                        payload = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+                    } catch (err: any) {
+                        return;
+                    }
+                    if (!payload || (payload.request_id ?? payload.id) !== id) {
+                        return;
+                    }
+                    if (payload.event === 'error') {
+                        failed(`error ${payload.error_code ?? 'unknown'}`);
+                    } else {
+                        finish(undefined, payload);
+                    }
+                }
+            })
+                .on('error', (err: any) => failed(err?.message || String(err)))
+                .on('close', () => failed('connection closed'));
         });
     }
 
@@ -340,9 +422,9 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         return `${tokenAuthSupport ? 'wss' : 'ws'}://${this.config.getSetting(DeviceSettings.ipaddress)}:${tokenAuthSupport ? 8002 : 8001}`;
     }
 
-    private getWsUri(tokenAuthSupport: boolean, token?: string) {
+    private getWsUri(tokenAuthSupport: boolean, token?: string, channel = 'samsung.remote.control') {
         const app_name_base64 = this.base64Encode(DEFAULT_NAME);
         const tokenPart = token ? '&token=' + token : '';
-        return `${this.getHostPort(tokenAuthSupport)}/api/v2/channels/samsung.remote.control?name=${app_name_base64}${tokenPart}`;
+        return `${this.getHostPort(tokenAuthSupport)}/api/v2/channels/${channel}?name=${app_name_base64}${tokenPart}`;
     }
 }

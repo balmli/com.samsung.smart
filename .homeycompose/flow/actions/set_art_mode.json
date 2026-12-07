@@ -1,0 +1,40 @@
+{
+  "id": "set_art_mode",
+  "title": {
+    "en": "Set Art Mode"
+  },
+  "titleFormatted": {
+    "en": "Set Art Mode [[art_mode]]"
+  },
+  "hint": {
+    "en": "For Frame TVs with 'Frame TV support' enabled in Advanced settings. The TV must be on or in Art Mode."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=Samsung"
+    },
+    {
+      "name": "art_mode",
+      "title": {
+        "en": "Art Mode"
+      },
+      "type": "dropdown",
+      "values": [
+        {
+          "id": "on",
+          "label": {
+            "en": "On"
+          }
+        },
+        {
+          "id": "off",
+          "label": {
+            "en": "Off"
+          }
+        }
+      ]
+    }
+  ]
+}
