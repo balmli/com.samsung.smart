@@ -1,5 +1,6 @@
 name: Validate Homey app
 
+# Runs the shared Homey app checks from https://github.com/balmli/.github
 on:
     workflow_dispatch:
     push:
@@ -16,33 +17,6 @@ concurrency:
 
 jobs:
     validate:
-        name: Build, check, test, and validate
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-
-        steps:
-            - name: Check out repository
-              uses: actions/checkout@v7
-
-            - name: Set up Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: .nvmrc
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci --ignore-scripts
-
-            - name: Build
-              run: npm run build
-
-            - name: Check formatting, lint, and test types
-              run: npm run lint && npm run test:typecheck
-
-            - name: Test
-              run: npm test --ignore-scripts
-
-            - name: Validate for publishing
-              uses: athombv/github-action-homey-app-validate@master
-              with:
-                  level: publish
+        uses: balmli/.github/.github/workflows/homey-app.yml@main
+        with:
+            lint-command: npm run lint && npm run test:typecheck

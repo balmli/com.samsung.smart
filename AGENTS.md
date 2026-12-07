@@ -25,6 +25,7 @@ Only [`drivers/Samsung/`](drivers/Samsung/) is maintained. [`drivers/SamsungEncr
 - Install root dependencies with `npm ci`. All dependencies, including `@balmli/homey-samsung-encryption`, come from the public npm registry, so no token is needed.
 - `cmd/` is a separate CLI package with its own package manifest, lockfile, TypeScript config, and lifecycle. Do not update it as a side effect of root app tooling or dependency work.
 - Do not upgrade dependencies, change the Node baseline, migrate the test framework, or convert module systems as part of an unrelated change.
+- CI (`.github/workflows/validate.yml`) calls the shared workflow `homey-app.yml` in https://github.com/balmli/.github: `npm ci`, a production dependency audit, build, `npm run lint && npm run test:typecheck`, `npm test --ignore-scripts` and Homey `publish`-level validation. Change the shared checks there, not in this repository.
 
 Useful root commands:
 
