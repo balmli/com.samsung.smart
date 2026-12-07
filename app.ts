@@ -81,6 +81,10 @@ class SamsungSmartApp extends Homey.App {
             .registerAutocompleteListener((query, args) => args.device.onInputSourceAutocomplete(query, args));
 
         this.homey.flow
+            .getActionCard('turn_off_holding_power')
+            .registerRunListener(args => args.device.turnOffHoldingPower(args.seconds));
+
+        this.homey.flow
             .getActionCard('set_power_state')
             .registerRunListener(args => args.device.setPowerState(args.power_state === 'on'));
     }

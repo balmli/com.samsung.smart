@@ -36,6 +36,7 @@
     "invalid_delay": "Delay must be between 1 and 9999",
     "invalid_number_of_keys": "Max 100 keys are supported",
     "frame_is_not_supported": "Frame is not supported",
+    "invalid_hold_seconds": "Hold time must be between 1 and 10 seconds",
     "app_no_app_running": "No app is running...",
     "app_app_not_running": "App is not running...",
     "app_request_401": "The TV rejected the application request. Make sure the app is installed and supported on this TV",

@@ -56,6 +56,28 @@ module.exports = class SamsungDevice extends BaseDevice {
     }
 
     async turnOnOff(onOff: boolean): Promise<void> {
+        this.assertNoPowerTransition();
+
+        if (!onOff && !this.getSetting(DeviceSettings.frameTVSupport) && this.getCapabilityValue('onoff') === false) {
+            this.logger.info('turnOnOff: TV is already off');
+            return;
+        }
+
+        await this.runPowerTransition(onOff, () => (onOff ? this.samsungClient.wake() : this.samsungClient.turnOff()));
+    }
+
+    // Holds the power button like a long press on the remote. Frame TVs need this to power off fully from Art Mode.
+    async turnOffHoldingPower(seconds: number): Promise<void> {
+        if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 1 || seconds > 10) {
+            throw new Error(this.homey.__('errors.invalid_hold_seconds'));
+        }
+        this.assertNoPowerTransition();
+
+        await this.runPowerTransition(false, () => this.samsungClient.holdKey('KEY_POWER', Math.round(seconds * 1000)));
+        await this.setCapabilityValue('onoff', false).catch((err: any) => this.logger.error(err));
+    }
+
+    private assertNoPowerTransition() {
         if (this.turning_onoff_process !== undefined) {
             throw new Error(
                 this.homey.__(
@@ -63,12 +85,9 @@ module.exports = class SamsungDevice extends BaseDevice {
                 ),
             );
         }
+    }
 
-        if (!onOff && !this.getSetting(DeviceSettings.frameTVSupport) && this.getCapabilityValue('onoff') === false) {
-            this.logger.info('turnOnOff: TV is already off');
-            return;
-        }
-
+    private async runPowerTransition(onOff: boolean, command: () => Promise<void>): Promise<void> {
         try {
             this.turning_onoff_process = onOff;
             this.scheduleOnOffPolling();
@@ -77,9 +96,9 @@ module.exports = class SamsungDevice extends BaseDevice {
             if (onOff) {
                 this.wakeRetries = 5;
             }
-            const command = onOff ? this.samsungClient.wake() : this.samsungClient.turnOff();
+            const result = command();
             this.logger.info('turnOnOff: in progress: ' + (onOff ? 'on' : 'off'));
-            await command;
+            await result;
         } catch (err) {
             this.finishPowerTransition();
             this.logger.info('turnOnOff: failed: ', err);
