@@ -3,6 +3,7 @@
 Status: In progress, needs hardware test
 
 GitHub issue: https://github.com/balmli/com.samsung.smart/issues/90
+Pull request: https://github.com/balmli/com.samsung.smart/pull/91
 
 Area: Maintained `Samsung` driver power control
 
