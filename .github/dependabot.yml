@@ -1,0 +1,36 @@
+# Dependabot: weekly grouped npm updates, monthly GitHub Actions updates.
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: Europe/Oslo
+      open-pull-requests-limit: 5
+      cooldown:
+          default-days: 7
+      groups:
+          production:
+              dependency-type: production
+              update-types: [minor, patch]
+          development:
+              dependency-type: development
+              update-types: [minor, patch]
+      ignore:
+          # Homey runs Node.js 24: keep @types/node on 24.x.
+          - dependency-name: '@types/node'
+            versions: ['>=25']
+          # TypeScript majors need a manual check.
+          - dependency-name: typescript
+            update-types: ['version-update:semver-major']
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: monthly
+      open-pull-requests-limit: 3
+      groups:
+          actions:
+              patterns: ['*']
