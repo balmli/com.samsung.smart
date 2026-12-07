@@ -70,6 +70,10 @@
       "pairing_failed": "Pairing failed.",
       "ip_address_missing": "IP address needs to be set."
     },
+    "frame": {
+      "art_mode_failed": "Unable to set Art Mode (__message__).",
+      "art_mode_timeout": "The TV did not answer the Art Mode request. Is it on or in Art Mode?"
+    },
     "app": {
       "start_youtube": "Unable to start YouTube (__message__)."
     },

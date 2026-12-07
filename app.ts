@@ -85,6 +85,10 @@ class SamsungSmartApp extends Homey.App {
             .registerRunListener(args => args.device.turnOffHoldingPower(args.seconds));
 
         this.homey.flow
+            .getActionCard('set_art_mode')
+            .registerRunListener(args => args.device.samsungClient.artMode(args.art_mode === 'on'));
+
+        this.homey.flow
             .getActionCard('set_power_state')
             .registerRunListener(args => args.device.setPowerState(args.power_state === 'on'));
     }
