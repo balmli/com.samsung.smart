@@ -29,7 +29,7 @@
   "dependencies": {
     "@balmli/homey-samsung-encryption": "^1.1.0",
     "http.min": "2.1.0",
-    "is-port-reachable": "3.0.0",
+    "is-port-reachable": "4.0.0",
     "macaddress": "0.5.1",
     "node-ssdp-lite": "0.2.0",
     "p-queue": "6.6.2",
