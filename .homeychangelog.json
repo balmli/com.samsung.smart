@@ -1,6 +1,6 @@
 {
   "2.3.3": {
-    "en": "Fixed the on/off state and volume not updating for Samsung TVs. Allente has been added to the Launch app list. Key presses to older encrypted TVs (such as those with an Evolution Kit) are sent more reliably. Maintenance update with improved stability."
+    "en": "Fixed the on/off state and volume not updating for Samsung TVs. Volume control is found faster when the TV doesn't answer the first search. Allente has been added to the Launch app list. Key presses to older encrypted TVs (such as those with an Evolution Kit) are sent more reliably. Maintenance update with improved stability."
   },
   "2.3.2": {
     "en": "Samsung TVs that refuse volume and mute readings are no longer asked over and over. Key presses to older encrypted TVs (such as those with an Evolution Kit) work again after a pause. Maintenance update with improved stability."

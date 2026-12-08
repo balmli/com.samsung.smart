@@ -5,6 +5,7 @@ Release notes for the Samsung SmartTV app, newest first.
 #### 2.3.3
 
 - Fixed the on/off state and volume not updating for Samsung TVs after version 2.3.2
+- Volume control (UPnP) is found again within a minute when the TV doesn't answer the first search, instead of after up to an hour
 - Allente added to the Launch app list
 - Older encrypted TVs (such as those with an Evolution Kit): key presses are sent more reliably
 - Maintenance update with improved stability
