@@ -1,5 +1,6 @@
 export const appCodes = [
     {name: 'All 4', appId: '111299002148', dialId: ''},
+    {name: 'Allente', appId: '3202208028128', dialId: ''},
     {name: 'Apple TV', appId: '3201807016597', dialId: ''},
     {name: 'BBC iPlayer', appId: '3201601007670', dialId: 'iPlayer'},
     {name: 'BBC News', appId: '3201602007865', dialId: 'News'},
