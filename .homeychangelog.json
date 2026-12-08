@@ -1,4 +1,7 @@
 {
+  "2.3.2": {
+    "en": "Samsung TVs that refuse volume and mute readings are no longer asked over and over. Key presses to older encrypted TVs (such as those with an Evolution Kit) work again after a pause. Maintenance update with improved stability."
+  },
   "2.3.1": {
     "en": "Launch app accepts a typed app ID for apps missing from the list, and Zattoo has been added to the list. Frame TV: new Flow actions to turn off by holding the power button for a chosen number of seconds, and to set Art Mode on or off. YouTube launches work on more TVs. Changing the poll interval works again for encrypted and legacy TVs. More Samsung models are recognized by the encrypted driver, including TVs upgraded with an Evolution Kit. Maintenance update with improved stability."
   },
