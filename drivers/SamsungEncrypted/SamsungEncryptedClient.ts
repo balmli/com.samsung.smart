@@ -155,7 +155,10 @@ export class SamsungEncryptedClientImpl extends SamsungBase implements SamsungEn
     }
 
     _onMessage(data: any) {
-        this._addSocketTimeout();
+        // Heartbeats ('2::') don't count as activity, or the socket would never be idle.
+        if (data !== '2::') {
+            this._addSocketTimeout();
+        }
 
         if (data === '1::') {
             //this.logger.info('SOCKET MESSAGE:  1::');

@@ -63,4 +63,17 @@ describe("samsung_encrypted socket idle timeout", function () {
             client.socket = null;
         }
     });
+
+    it("does not keep the socket open on heartbeats", async function () {
+        const client = createSamsungEncryptedClient();
+        const sent: string[] = [];
+        client.socket = {send: (msg: string) => sent.push(msg), close: () => {}};
+        try {
+            client._onMessage('2::');
+            expect(sent).to.eql(['2::']);
+            expect(client.socketTimeout).to.eql(undefined);
+        } finally {
+            client.socket = null;
+        }
+    });
 });
