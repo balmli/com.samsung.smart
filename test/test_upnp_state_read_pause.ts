@@ -9,8 +9,11 @@ const logger = new Logger({
     errorFunc: () => {},
 });
 
-const createClient = (answer: () => Promise<any>) => {
+const createClient = (answer: () => Promise<any>, registered = true) => {
     const client = new UPnPClientImpl({config: new SamsungConfigImpl({logger}), logger});
+    if (registered) {
+        client._services.set('urn:schemas-upnp-org:service:RenderingControl:1', {controlURL: '/smp_21_'});
+    }
     let requests = 0;
     // @ts-ignore
     client.soapRequest = async () => {
@@ -37,13 +40,26 @@ describe("UPnPClient state read pause", function () {
 
     it("pauses volume and mute reads after repeated failures", async function () {
         const {client, requests} = createClient(failing);
-        await client.getVolume();
-        await client.getMute();
-        await client.getVolume();
+        for (let i = 0; i < STATE_READ_MAX_FAILURES / 2; i++) {
+            await client.getVolume();
+            await client.getMute();
+        }
         expect(client.isStateReadPaused()).to.eql(true);
         expect(await client.getVolume()).to.eql(undefined);
         expect(await client.getMute()).to.eql(undefined);
-        expect(requests()).to.eql(3);
+        expect(requests()).to.eql(STATE_READ_MAX_FAILURES);
+    });
+
+    it("does not count failures while UPnP is not registered yet", async function () {
+        const {client, requests} = createClient(failing, false);
+        for (let i = 0; i < STATE_READ_MAX_FAILURES * 3; i++) {
+            await client.getVolume();
+        }
+        expect(client.isStateReadPaused()).to.eql(false);
+        expect(requests()).to.eql(STATE_READ_MAX_FAILURES * 3);
+        client._services.set('urn:schemas-upnp-org:service:RenderingControl:1', {});
+        await client.getVolume();
+        expect(client.isStateReadPaused()).to.eql(false);
     });
 
     it("reads again when the pause is over, and pauses again if it still fails", async function () {

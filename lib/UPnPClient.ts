@@ -13,7 +13,9 @@ const SERVICE_TYPES = [ST_RENDERINGCONTROL];
 
 // Some TVs never answer volume and mute state requests (e.g. "501 Action Failed" or a timeout).
 // After this many failed reads in a row, pause reading the state for STATE_READ_PAUSE_MS.
-export const STATE_READ_MAX_FAILURES = 3;
+// Only reads sent to a registered RenderingControl service count: while UPnP is still being
+// discovered after start-up, failures don't count.
+export const STATE_READ_MAX_FAILURES = 6;
 export const STATE_READ_PAUSE_MS = 10 * 60 * 1000;
 
 export interface UPnPClient extends EventEmitter {
@@ -142,6 +144,10 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
         }
     }
 
+    private isServiceRegistered(): boolean {
+        return !!this._services.get(ST_RENDERINGCONTROL)?.controlURL;
+    }
+
     isStateReadPaused(): boolean {
         return this._stateReadPausedUntil !== undefined && Date.now() < this._stateReadPausedUntil;
     }
@@ -152,6 +158,9 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     }
 
     private onStateReadFailed() {
+        if (!this.isServiceRegistered()) {
+            return;
+        }
         this._stateReadFailures++;
         if (this._stateReadFailures >= STATE_READ_MAX_FAILURES) {
             if (this._stateReadFailures === STATE_READ_MAX_FAILURES) {
