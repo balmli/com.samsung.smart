@@ -11,6 +11,11 @@ const INTERVAL_SSDP_SEARCH = 60 * 60 * 1000;
 const ST_RENDERINGCONTROL = 'urn:schemas-upnp-org:service:RenderingControl:1';
 const SERVICE_TYPES = [ST_RENDERINGCONTROL];
 
+// Some TVs never answer volume and mute state requests (e.g. "501 Action Failed" or a timeout).
+// After this many failed reads in a row, pause reading the state for STATE_READ_PAUSE_MS.
+export const STATE_READ_MAX_FAILURES = 3;
+export const STATE_READ_PAUSE_MS = 10 * 60 * 1000;
+
 export interface UPnPClient extends EventEmitter {
     /**
      * Check if the TV is online.
@@ -52,6 +57,8 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     _ssdpClient: any;
     _services: any;
     _lastSearch: any;
+    _stateReadFailures = 0;
+    _stateReadPausedUntil?: number;
 
     constructor({config, logger}: {config: SamsungConfig; logger: any}) {
         super();
@@ -85,8 +92,12 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     }
 
     async getVolume(): Promise<number | undefined> {
+        if (this.isStateReadPaused()) {
+            return;
+        }
         try {
             const result = await this.soapRequest(ST_RENDERINGCONTROL, 'GetVolume', '<Channel>Master</Channel>');
+            this.onStateReadSucceeded();
             const volumeField = this.getXmlField(result.data, 'CurrentVolume');
             if (volumeField) {
                 const volume = parseInt(volumeField);
@@ -95,6 +106,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
             }
         } catch (err: any) {
             this.logger.verbose(`Get volume failed:`, err.message);
+            this.onStateReadFailed();
         }
     }
 
@@ -115,13 +127,40 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     }
 
     async getMute(): Promise<boolean | undefined> {
+        if (this.isStateReadPaused()) {
+            return;
+        }
         try {
             const result = await this.soapRequest(ST_RENDERINGCONTROL, 'GetMute', '<Channel>Master</Channel>');
+            this.onStateReadSucceeded();
             const muteState = this.getXmlField(result.data, 'CurrentMute') === '1';
             this.logger.verbose(`Get mute state: ${muteState}`);
             return muteState;
         } catch (err: any) {
             this.logger.verbose(`Get mute state failed:`, err.message);
+            this.onStateReadFailed();
+        }
+    }
+
+    isStateReadPaused(): boolean {
+        return this._stateReadPausedUntil !== undefined && Date.now() < this._stateReadPausedUntil;
+    }
+
+    private onStateReadSucceeded() {
+        this._stateReadFailures = 0;
+        this._stateReadPausedUntil = undefined;
+    }
+
+    private onStateReadFailed() {
+        this._stateReadFailures++;
+        if (this._stateReadFailures >= STATE_READ_MAX_FAILURES) {
+            if (this._stateReadFailures === STATE_READ_MAX_FAILURES) {
+                this.logger.info(
+                    `UPnP volume and mute state failed ${this._stateReadFailures} times in a row, ` +
+                        `reading them every ${STATE_READ_PAUSE_MS / 60000} minutes`,
+                );
+            }
+            this._stateReadPausedUntil = Date.now() + STATE_READ_PAUSE_MS;
         }
     }
 
