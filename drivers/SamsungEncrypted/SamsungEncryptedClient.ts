@@ -14,6 +14,10 @@ const DEVICE_ID = '74f3606e-1ce4-45ee-a800-40f2271949d0';
 // Some TVs (e.g. a UE46ES8000 with an Evolution Kit) ignore keys sent on an older connection.
 export const SOCKET_IDLE_TIMEOUT_MS = 10 * 1000;
 
+// After the socket.io handshake ('1::'), wait for the TV to accept the companion endpoint
+// ('1::/com.samsung.companion') before sending keys, but no longer than this.
+export const ENDPOINT_CONNECT_TIMEOUT_MS = 1500;
+
 export interface SamsungEncryptedClient extends SamsungClient {
     /**
      *
@@ -107,16 +111,38 @@ export class SamsungEncryptedClientImpl extends SamsungBase implements SamsungEn
 
                 this.logger.verbose('_connection', uri);
 
+                let endpointTimeout: any;
+                const ready = () => {
+                    if (endpointTimeout) {
+                        self._clearTimer(endpointTimeout);
+                        endpointTimeout = undefined;
+                    }
+                    resolve(true);
+                };
+
                 this.socket.on('message', (response: any) => {
                     const data = Buffer.isBuffer(response) ? response.toString() : response;
-                    //self.logger.info('_connection:', data);
+                    self.logger.verbose('_connection message:', data.length > 100 ? data.substring(0, 100) + '...' : data);
                     self._onMessage(data);
 
-                    resolve(true);
+                    if (data === '1::') {
+                        endpointTimeout = self._setTimer(() => {
+                            self.logger.verbose('_connection: no endpoint answer, sending anyway');
+                            ready();
+                        }, ENDPOINT_CONNECT_TIMEOUT_MS);
+                    } else if (data.startsWith('1::/com.samsung.companion') || data.startsWith('5::/com.samsung.companion')) {
+                        ready();
+                    }
 
-                }).on('close', () => {
+                }).on('close', (code: number, reason: any) => {
+                    self.logger.info('Socket closed:', code, reason ? reason.toString() : '');
+                    if (endpointTimeout) {
+                        self._clearTimer(endpointTimeout);
+                        endpointTimeout = undefined;
+                    }
                     self._clearSocketTimeout();
                     self.socket = null;
+                    reject(self.i18n?.__('errors.conn.readystate_not_open'));
 
                 }).on('error', (err: any) => {
                     if (err.code && err.code === 'ECONNREFUSED') {
@@ -209,6 +235,18 @@ export class SamsungEncryptedClientImpl extends SamsungBase implements SamsungEn
         this.socketTimeout = this.device?.homey.setTimeout(() => this._onSocketTimeout(), SOCKET_IDLE_TIMEOUT_MS);
     }
 
+    _setTimer(callback: () => void, ms: number): any {
+        return this.device ? this.device.homey.setTimeout(callback, ms) : setTimeout(callback, ms);
+    }
+
+    _clearTimer(timer: any) {
+        if (this.device) {
+            this.device.homey.clearTimeout(timer);
+        } else {
+            clearTimeout(timer);
+        }
+    }
+
     _clearSocketTimeout() {
         if (this.socketTimeout) {
             this.device?.homey.clearTimeout(this.socketTimeout);
@@ -229,6 +267,7 @@ export class SamsungEncryptedClientImpl extends SamsungBase implements SamsungEn
             try {
                 await this._connection();
             } catch (err) {
+                self.logger.info('connectAndSend: connection failed:', err);
                 return reject(err);
             }
             if (this.socket.readyState !== WebSocket.OPEN) {
@@ -254,26 +293,32 @@ export class SamsungEncryptedClientImpl extends SamsungBase implements SamsungEn
     }
 
     private async getStartService() {
+        const self = this;
         return new Promise((resolve, reject) => {
-            http.get({uri: `${this.getHostPort(false)}/common/1.0.0/service/startService?appID=com.samsung.companion`})
+            http.get({uri: `${this.getHostPort(false)}/common/1.0.0/service/startService?appID=com.samsung.companion`, timeout: 5000})
                 .then(function (data: any) {
+                    self.logger.verbose('startService:', data?.response?.statusCode);
                     resolve(true);
                 })
                 .catch(function (err: any) {
+                    self.logger.info('startService failed:', err?.code || err?.message || err);
                     reject(false);
                 });
         });
     }
 
     private async getHandshake(): Promise<string> {
+        const self = this;
         return new Promise((resolve, reject) => {
-            http.get({uri: `${this.getHostPort(false)}/socket.io/1`})
+            http.get({uri: `${this.getHostPort(false)}/socket.io/1`, timeout: 5000})
                 .then(function (data: any) {
+                    self.logger.verbose('handshake:', data?.response?.statusCode, data?.data);
                     const handshake = data.data.split(':');
                     //this.logger.info('getHandshake:', handshake[0]);
                     resolve(handshake[0]);
                 })
                 .catch(function (err: any) {
+                    self.logger.info('handshake failed:', err?.code || err?.message || err);
                     reject(false);
                 });
         });
