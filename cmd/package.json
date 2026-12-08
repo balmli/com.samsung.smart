@@ -16,24 +16,17 @@
   "engines": {
     "node": ">=22.13.0"
   },
-  "bin": {
-    "samsung-tv-diagnostics": "dist/samsung-tv-diagnostics.cjs"
-  },
-  "files": [
-    "dist/samsung-tv-diagnostics.cjs",
-    "README.md"
-  ],
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node build.mjs --tests && node --test \"build-test/**/*.test.cjs\"",
-    "start": "node build.mjs && node dist/samsung-tv-diagnostics.cjs",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "start": "node build.mjs && node dist/samsung-tv-diagnostics.cjs"
   },
   "devDependencies": {
     "@tsconfig/node24": "^24.0.6",
     "@types/node": "^24.19.4",
     "esbuild": "^0.28.2",
     "typescript": "^6.0.3"
-  }
+  },
+  "private": true
 }

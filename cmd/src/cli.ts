@@ -11,7 +11,8 @@ Tests a Samsung TV the same way the Samsung SmartTV app for Homey does, and save
 report you can share with the app developer. Sit in front of the TV when you run it.
 
 Usage:
-  samsung-tv-diagnostics [options]
+  npm run diagnostics -- [options]      (from the app folder)
+  node samsung-tv-diagnostics.cjs [options]
 
 Options:
   --ip <address>    IP address of the TV (skips the search), e.g. --ip 192.168.1.50

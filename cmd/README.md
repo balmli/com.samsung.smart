@@ -20,25 +20,34 @@ You do not need to know which TV model you have, or which Homey driver to use. T
 1. Go to [nodejs.org](https://nodejs.org/) and download the version marked **LTS**.
 2. Open the downloaded file and install with the default choices.
 
-## 2. Open a terminal
+## 2. Download the app
 
-- **Windows:** click Start, type `cmd`, and open **Command Prompt**.
-- **Mac:** press Cmd + Space, type `Terminal`, and press Enter.
+1. Download [com.samsung.smart-main.zip](https://github.com/balmli/com.samsung.smart/archive/refs/heads/main.zip).
+2. Extract it (Windows: right-click > Extract All; Mac: double-click). You get a folder called `com.samsung.smart-main`.
+
+If you use git, `git clone https://github.com/balmli/com.samsung.smart.git` works too.
 
 ## 3. Run the test
 
-Copy this line into the terminal and press Enter:
+Open a terminal in the extracted folder:
+
+- **Windows:** open the `com.samsung.smart-main` folder in File Explorer, click in the address bar, type `cmd` and
+  press Enter.
+- **Mac:** open Terminal (Cmd + Space, type `Terminal`), type `cd ` (with a space), drag the `com.samsung.smart-main`
+  folder into the Terminal window, and press Enter.
+
+Then type these two lines, pressing Enter after each. The first one takes a minute or two.
 
 ```
-npx @balmli/samsung-tv-diagnostics@latest
+npm ci
+npm run diagnostics
 ```
 
-If it asks `Ok to proceed? (y)`, type `y` and press Enter.
+To run the test again later, only `npm run diagnostics` is needed.
 
-If the developer sent you a file called `samsung-tv-diagnostics.cjs` instead, save it in your Downloads folder and run:
-
-- Windows: `node %USERPROFILE%\Downloads\samsung-tv-diagnostics.cjs`
-- Mac: `node ~/Downloads/samsung-tv-diagnostics.cjs`
+If the developer sent you a single file called `samsung-tv-diagnostics.cjs` instead, you can skip step 2 and run it
+directly: `node %USERPROFILE%\Downloads\samsung-tv-diagnostics.cjs` (Windows) or
+`node ~/Downloads/samsung-tv-diagnostics.cjs` (Mac).
 
 ## 4. Follow the instructions
 
@@ -75,10 +84,10 @@ encryption keys and your Wi-Fi network name are removed. Nothing is sent anywher
 - **Windows asks whether to allow Node.js on the network:** choose Allow (private networks is enough).
 - **Mac asks whether Terminal may find devices on the local network:** choose Allow. If you said no earlier, turn it
   on under System Settings > Privacy & Security > Local Network.
-- **`npx` is not recognized / `node` is not recognized:** Node.js is not installed, or the terminal was opened before
-  it was installed. Close the terminal, open a new one, and try again.
-- **Windows PowerShell says that running scripts is disabled:** use Command Prompt (`cmd`) instead, or type `npx.cmd`
-  instead of `npx`.
+- **`npm` or `node` is not recognized:** Node.js is not installed, or the terminal was opened before it was
+  installed. Close the terminal, open a new one, and try again.
+- **Windows PowerShell says that running scripts is disabled:** use Command Prompt (`cmd`) instead, or type
+  `npm.cmd` instead of `npm`.
 - **No TV found:** check that the TV is on, and that the computer is not on a guest network or connected to a VPN.
 
 ## Options
@@ -95,13 +104,13 @@ You normally do not need these.
 | `--verbose`       | Show the detailed log while testing                                  |
 | `--help`          | Show help                                                            |
 
-Example: `npx @balmli/samsung-tv-diagnostics@latest --ip 192.168.1.50 --skip-power`
+Add options after `--`, for example: `npm run diagnostics -- --ip 192.168.1.50 --skip-power`
 
 ---
 
 ## For developers
 
-The CLI lives in `cmd/` as its own npm package, `@balmli/samsung-tv-diagnostics`. It does not have its own Samsung
+The CLI lives in `cmd/` as its own (private) npm package. It does not have its own Samsung
 protocol code: it imports the app's clients from `../lib` and `../drivers/*/…Client.ts` (with a small Homey shim for
 translations, timers, ARP and the local IP address), so it behaves like the app. Driver detection follows the
 drivers' own pairing checks. [esbuild](https://esbuild.github.io/) bundles everything, including the app's npm
@@ -129,6 +138,6 @@ Source layout:
 - `src/detect.ts` – picks the driver; `src/advice.ts` – what to do next; `src/report.ts` – the Markdown report.
 - `src/clients.ts` – creates the app's clients with the Homey shim.
 
-Publishing: bump `version` in `cmd/package.json` in a PR, merge, and run the **Publish diagnostics CLI** workflow
-(npm trusted publishing). The first version must be published by hand with `npm publish --access public` in `cmd/`,
-before the trusted publisher can be set up on npmjs.com.
+Users run it from a checkout of this repository with `npm ci && npm run diagnostics` (root script: installs and
+builds `cmd/`, then runs the bundle). The package is not published to npm. The single bundled file is also uploaded as
+an artifact by CI, if you want to send just that file.
