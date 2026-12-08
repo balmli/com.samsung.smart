@@ -1,0 +1,44 @@
+name: Publish diagnostics CLI
+
+# Publishes cmd/ as @balmli/samsung-tv-diagnostics to https://www.npmjs.com with npm trusted publishing (OIDC).
+# Run it by hand after the version in cmd/package.json has been bumped and merged.
+# On npmjs.com, the package's trusted publisher must be: GitHub Actions, repository balmli/com.samsung.smart,
+# workflow filename publish-diagnostics.yml. The very first version must be published by hand (npm publish in cmd/).
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    id-token: write
+
+jobs:
+    publish:
+        name: Publish to npm
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v7
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+                  registry-url: https://registry.npmjs.org
+
+            # Trusted publishing needs npm 11.5.1 or later.
+            - name: Update npm
+              run: npm install -g npm@latest
+
+            - name: Install app dependencies
+              run: npm ci --ignore-scripts
+
+            - name: Install CLI dependencies
+              working-directory: cmd
+              run: npm ci
+
+            # prepublishOnly type checks, tests and builds the bundle first.
+            - name: Publish
+              working-directory: cmd
+              run: npm publish --access public

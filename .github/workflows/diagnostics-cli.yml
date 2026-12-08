@@ -1,0 +1,82 @@
+name: Diagnostics CLI
+
+# Builds and tests the Samsung TV diagnostics CLI in cmd/ on Windows, macOS and Linux.
+# The bundled CLI is uploaded as a build artifact, so it can be tried before it is published.
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - main
+        paths:
+            - 'cmd/**'
+            - 'lib/**'
+            - 'drivers/**'
+            - 'locales/**'
+            - 'package-lock.json'
+            - '.github/workflows/diagnostics-cli.yml'
+    pull_request:
+        paths:
+            - 'cmd/**'
+            - 'lib/**'
+            - 'drivers/**'
+            - 'locales/**'
+            - 'package-lock.json'
+            - '.github/workflows/diagnostics-cli.yml'
+
+permissions:
+    contents: read
+
+concurrency:
+    group: diagnostics-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: Build and test (${{ matrix.os }})
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest, macos-latest]
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 15
+
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v7
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+
+            # The CLI bundles the app's own protocol code, so the app's dependencies are needed too.
+            - name: Install app dependencies
+              run: npm ci --ignore-scripts
+
+            - name: Install CLI dependencies
+              working-directory: cmd
+              run: npm ci
+
+            - name: Type check
+              working-directory: cmd
+              run: npm run typecheck
+
+            - name: Test
+              working-directory: cmd
+              run: npm test
+
+            - name: Build
+              working-directory: cmd
+              run: npm run build
+
+            - name: Smoke test
+              working-directory: cmd
+              run: node dist/samsung-tv-diagnostics.cjs --help
+
+            - name: Upload the bundled CLI
+              if: matrix.os == 'ubuntu-latest'
+              uses: actions/upload-artifact@v4
+              with:
+                  name: samsung-tv-diagnostics
+                  path: cmd/dist/samsung-tv-diagnostics.cjs
+                  if-no-files-found: error

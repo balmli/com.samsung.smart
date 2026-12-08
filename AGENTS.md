@@ -23,7 +23,7 @@ Only [`drivers/Samsung/`](drivers/Samsung/) is maintained. [`drivers/SamsungEncr
 
 - Use Node 24.16.0 as specified by `.nvmrc`. The project uses Homey SDK v3, TypeScript 6, npm, ESLint flat config, and Prettier 3.
 - Install root dependencies with `npm ci`. All dependencies, including `@balmli/homey-samsung-encryption`, come from the public npm registry, so no token is needed.
-- `cmd/` is a separate CLI package with its own package manifest, lockfile, TypeScript config, and lifecycle. Do not update it as a side effect of root app tooling or dependency work.
+- `cmd/` is a separate CLI package (`@balmli/samsung-tv-diagnostics`) with its own package manifest, lockfile, TypeScript config, and lifecycle. Do not update it as a side effect of root app tooling or dependency work. It imports the app's protocol clients from `lib/` and `drivers/*/…Client.ts` and bundles them with esbuild, so changes there also change the CLI: run `npm run typecheck && npm test && npm run build` in `cmd/` after changing them (root `npm ci` first). CI for it is `.github/workflows/diagnostics-cli.yml` (Windows, macOS, Linux); publishing is the manual `publish-diagnostics.yml` workflow. See [cmd/README.md](cmd/README.md).
 - Do not upgrade dependencies, change the Node baseline, migrate the test framework, or convert module systems as part of an unrelated change.
 - CI (`.github/workflows/validate.yml`) calls the shared workflow `homey-app.yml` in https://github.com/balmli/.github: `npm ci`, a production dependency audit, build, `npm run lint && npm run test:typecheck`, `npm test --ignore-scripts` and Homey `publish`-level validation. Change the shared checks there, not in this repository.
 
@@ -55,7 +55,7 @@ Useful root commands:
 - `locales/en.json` contains user-visible translations and errors.
 - `test/` contains the existing Mocha/Chai tests and lightweight Homey mocks. It is intentionally excluded from root Prettier until test modernization is requested.
 - `tasks/community-posts/` contains one Markdown file per candidate issue triaged from Samsung SmartTV community posts published after the 2.1.0 release. These files are tracked project input but are excluded from Homey packages through `.homeyignore`.
-- `cmd/` contains the separately managed command-line client.
+- `cmd/` contains the Samsung TV diagnostics CLI: an interactive, driver-independent test that users run on their own computer in front of the TV. It finds the TV, checks ports, reads TV details, picks the driver, tests pairing, keys, UPnP volume, Netflix/YouTube and Wake-on-LAN, and writes a shareable Markdown report. Ask users with connection, power, app or volume problems to run it (`npx @balmli/samsung-tv-diagnostics@latest`) and share the report.
 
 ## Triaged issue backlog
 
