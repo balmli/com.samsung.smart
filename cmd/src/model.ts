@@ -58,6 +58,7 @@ export interface AppLaunchResult {
     installedAs?: {appId: string; name: string};
     launch?: {ok: boolean; via?: string; error?: string};
     retryWithInstalledId?: {ok: boolean; error?: string};
+    remoteLaunch?: {ok: boolean; appId: string; error?: string};
     running?: boolean | string;
     seenOnTv?: string;
     closed?: {ok: boolean; error?: string};

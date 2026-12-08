@@ -120,7 +120,7 @@ export async function runDiagnostics(options: Options): Promise<number> {
             const connected = await connectAndPair(ctx);
             await testKeys(ctx, connected);
             await testUpnpVolume(ctx);
-            await testApps(ctx);
+            await testApps(ctx, connected);
             await testPower(ctx, connected);
         }
     } catch (err: any) {

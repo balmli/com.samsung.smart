@@ -106,6 +106,13 @@ export function buildAdvice(report: Report): Advice[] {
         if (!check || check.status === 'pass') {
             continue;
         }
+        if (app.remoteLaunch?.ok && check.status !== 'fail') {
+            add(
+                'info',
+                `${app.name} only opened over the remote control connection, not the way the Homey app opens apps. The "Launch app" action may fail for ${app.name} on this TV. Please share this report with the developer.`,
+            );
+            continue;
+        }
         if (!app.launch?.ok && !app.retryWithInstalledId?.ok) {
             if (report.tv.installedApps && !app.installedAs) {
                 add(

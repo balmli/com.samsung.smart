@@ -1,3 +1,4 @@
+import {appCodes} from '../../../lib/apps';
 import {DeviceSettings} from '../../../lib/types';
 import {legacyComputerMac} from '../clients';
 import type {Context} from '../context';
@@ -406,9 +407,8 @@ export async function testUpnpVolume(ctx: Context) {
         out.fail(summary);
         addCheck(report, {id: 'volume', title: 'Volume level (UPnP)', status: 'fail', summary});
     } finally {
-        try {
-            upnp._ssdpClient?.stop?.();
-        } catch {}
+        // Do not stop the SSDP client here: node-ssdp-lite stops itself on process exit, and stopping it twice
+        // throws inside the exit handler, which kept the process from exiting.
     }
 }
 
@@ -416,6 +416,10 @@ const TEST_APPS = [
     {name: 'Netflix', id: 'Netflix', check: 'netflix' as const},
     {name: 'YouTube', id: 'YouTube', check: 'youtube' as const},
 ];
+
+function catalogAppId(id: string): string | undefined {
+    return appCodes.find(a => a.dialId === id || a.appId === id)?.appId || undefined;
+}
 
 function findInstalled(ctx: Context, name: string) {
     const apps = ctx.report.tv.installedApps ?? [];
@@ -426,7 +430,7 @@ function findInstalled(ctx: Context, name: string) {
 }
 
 /** Step 8: apps are opened over HTTP (DIAL and the REST API), so this works even if pairing failed. */
-export async function testApps(ctx: Context) {
+export async function testApps(ctx: Context, connected: boolean) {
     out.step(8, TOTAL_STEPS, 'Opening apps (Netflix, YouTube)');
     const {report} = ctx;
     const driver = ctx.clients!.driver;
@@ -475,6 +479,28 @@ export async function testApps(ctx: Context) {
                 result.retryWithInstalledId = {ok: false, error: errorText(err)};
             }
         }
+        if (!opened && connected && ctx.clients!.driver === 'Samsung') {
+            // Newer TVs refuse DIAL for some apps (403) and answer the REST API with a broken response.
+            // Try the remote control connection instead, which the TV's own apps use (ed.apps.launch).
+            const appId = installed?.appId ?? catalogAppId(app.id);
+            if (appId) {
+                try {
+                    await withTimeout(
+                        client().connectAndSend({
+                            method: 'ms.channel.emit',
+                            params: {event: 'ed.apps.launch', to: 'host', data: {appId, action_type: 'DEEP_LINK'}},
+                        }),
+                        15000,
+                        `Opening ${app.name} over the remote control connection`,
+                    );
+                    result.remoteLaunch = {ok: true, appId};
+                    opened = true;
+                    appRef = {name: app.name, appId, dialId: ''};
+                } catch (err) {
+                    result.remoteLaunch = {ok: false, appId, error: errorText(err)};
+                }
+            }
+        }
 
         let seen: Observation = 'no';
         if (opened) {
@@ -497,10 +523,16 @@ export async function testApps(ctx: Context) {
             }
         }
 
-        const status: CheckStatus = !opened ? 'fail' : observationStatus(seen);
+        const status: CheckStatus = !opened
+            ? 'fail'
+            : result.remoteLaunch?.ok && seen === 'yes'
+              ? 'warn'
+              : observationStatus(seen);
         const how = result.launch.ok
-            ? 'with the app id Homey uses'
-            : `with the id the TV reports (${installed?.appId})`;
+            ? 'the way Homey does'
+            : result.retryWithInstalledId?.ok
+              ? `with the id the TV reports (${installed?.appId})`
+              : `only over the remote control connection (ed.apps.launch, app id ${result.remoteLaunch?.appId}), not the way Homey does (${result.launch.error})`;
         const summary = !opened
             ? `Could not open ${app.name}: ${result.launch.error}${installed ? '' : ` (${app.name} was not in the TV's list of installed apps)`}`
             : `Opened ${how}; user saw it on the TV: ${seen}.`;
