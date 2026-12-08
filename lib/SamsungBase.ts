@@ -3,7 +3,8 @@ import Homey from 'homey/lib/Homey';
 
 const http = require('http.min');
 const {default: PQueue} = require('p-queue');
-const isPortReachable = require('is-port-reachable');
+// is-port-reachable 4 is ESM-only: require() returns the module namespace, so use its default export.
+const {default: isPortReachable} = require('is-port-reachable');
 const wol = require('wake_on_lan');
 
 import {appCodes} from './apps';
