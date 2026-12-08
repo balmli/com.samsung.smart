@@ -2,6 +2,7 @@ const expect = require("chai").expect;
 
 import {DeviceSettings} from "../lib/types";
 import {createSamsungEncryptedClient} from "./test_create_samsung_encrypted_client";
+import {SOCKET_IDLE_TIMEOUT_MS} from "../drivers/SamsungEncrypted/SamsungEncryptedClient";
 const samsungClient = createSamsungEncryptedClient();
 
 samsungClient.config.setSetting(DeviceSettings.ipaddress, '192.168.2.105');
@@ -35,4 +36,31 @@ describe("samsung_encrypted", function () {
         });
     });
 
+});
+
+describe("samsung_encrypted socket idle timeout", function () {
+    it("closes an idle socket after SOCKET_IDLE_TIMEOUT_MS", async function () {
+        const client = createSamsungEncryptedClient();
+        const homey = (client as any).device.homey;
+        const originalSetTimeout = homey.setTimeout;
+        let scheduledMs: number | undefined;
+        let scheduledCallback: Function | undefined;
+        homey.setTimeout = (callback: Function, ms: number) => {
+            scheduledCallback = callback;
+            scheduledMs = ms;
+            return undefined;
+        };
+        try {
+            let closed = false;
+            client.socket = {close: () => { closed = true; }};
+            client._addSocketTimeout();
+            expect(scheduledMs).to.eql(SOCKET_IDLE_TIMEOUT_MS);
+            expect(SOCKET_IDLE_TIMEOUT_MS).to.eql(10000);
+            scheduledCallback!();
+            expect(closed).to.eql(true);
+        } finally {
+            homey.setTimeout = originalSetTimeout;
+            client.socket = null;
+        }
+    });
 });

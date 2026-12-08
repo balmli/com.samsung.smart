@@ -10,6 +10,10 @@ const USER_ID = '654321'
 const APP_ID = '12345';
 const DEVICE_ID = '74f3606e-1ce4-45ee-a800-40f2271949d0';
 
+// Close the socket after a short idle period, so a key press after a pause opens a new connection.
+// Some TVs (e.g. a UE46ES8000 with an Evolution Kit) ignore keys sent on an older connection.
+export const SOCKET_IDLE_TIMEOUT_MS = 10 * 1000;
+
 export interface SamsungEncryptedClient extends SamsungClient {
     /**
      *
@@ -199,7 +203,7 @@ export class SamsungEncryptedClientImpl extends SamsungBase implements SamsungEn
 
     _addSocketTimeout() {
         this._clearSocketTimeout();
-        this.socketTimeout = this.device?.homey.setTimeout(() => this._onSocketTimeout(), 1000 * 60 * 2);
+        this.socketTimeout = this.device?.homey.setTimeout(() => this._onSocketTimeout(), SOCKET_IDLE_TIMEOUT_MS);
     }
 
     _clearSocketTimeout() {
