@@ -30,6 +30,27 @@ updates:
           - dependency-name: typescript
             update-types: ['version-update:semver-major']
 
+    # The diagnostics CLI in cmd/ (only build tools; it bundles the app's own dependencies).
+    - package-ecosystem: npm
+      directory: /cmd
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: Europe/Oslo
+      open-pull-requests-limit: 3
+      cooldown:
+          default-days: 7
+      groups:
+          cli:
+              patterns: ['*']
+              update-types: [minor, patch]
+      ignore:
+          - dependency-name: '@types/node'
+            versions: ['>=25']
+          - dependency-name: typescript
+            update-types: ['version-update:semver-major']
+
     - package-ecosystem: github-actions
       directory: /
       schedule:

@@ -8,6 +8,12 @@ Searching for the TV(s) might take up to 30 seconds. If the TV is not found, the
 
 To be able to turn the TV on, it must support wake-on-lan / wake-on-wireless.
 
+## Troubleshooting
+
+If the TV cannot be added, does not turn on, does not open apps or does not change the volume, run the
+[Samsung TV diagnostics](cmd/README.md) on a Windows PC or Mac in front of the TV. It tests the TV the same way the
+app does, tells you what to do, and saves a report you can share with the developer.
+
 ## Device: Samsung
 
 For newer TVs, that respond to http://TV-IP-ADDRESS:8001/api/v2/

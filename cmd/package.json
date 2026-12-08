@@ -1,58 +1,32 @@
 {
-  "name": "com.samsung.smart.cmd",
+  "name": "@balmli/samsung-tv-diagnostics",
   "version": "1.0.0",
-  "description": "Samsung SmartTV CLI",
-  "main": "./build/cmd/cli.js",
-  "bin": {
-    "sfp": "./build/cmd/cli.js"
+  "description": "Interactive diagnostics for the Samsung SmartTV Homey app: finds the TV, checks ports, pairing, remote keys, volume, apps and Wake-on-LAN, and writes a report to share with the developer.",
+  "license": "GPL-3.0",
+  "author": "Bjørnar Almli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/balmli/com.samsung.smart.git",
+    "directory": "cmd"
   },
+  "bugs": {
+    "url": "https://github.com/balmli/com.samsung.smart/issues"
+  },
+  "homepage": "https://github.com/balmli/com.samsung.smart/tree/main/cmd#readme",
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=22.13.0"
   },
-  "files": [
-    "/assets",
-    "/build"
-  ],
   "scripts": {
-    "build": "yarn clean && yarn compile && chmod +x ./build/cmd/cli.js",
-    "clean": "rm -fr build/*",
-    "compile": "tsc"
-  },
-  "dependencies": {
-    "axios": "^0.25.0",
-    "boxen": "^6.2.1",
-    "chalk": "^5.0.0",
-    "cli-table": "0.3.6",
-    "colors": "^1.4.0",
-    "enquirer": "2.3.6",
-    "figures": "^3.2.0",
-    "fs-extra": "10.0.0",
-    "moment": "^2.29.1",
-    "yargs": "^17.3.1",
-    "yup": "0.32.9"
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node build.mjs --tests && node --test \"build-test/**/*.test.cjs\"",
+    "start": "node build.mjs && node dist/samsung-tv-diagnostics.cjs"
   },
   "devDependencies": {
-    "@types/cli-table": "0.3.0",
-    "@types/faker": "5.5.7",
-    "@types/fs-extra": "9.0.12",
-    "@types/node": "^16.3.3",
-    "@types/prettier": "^2.4.3",
-    "@types/yargs": "17.0.2",
-    "@typescript-eslint/eslint-plugin": "^5.10.1",
-    "@typescript-eslint/parser": "^5.10.1",
-    "eslint": "^8.7.0",
-    "eslint-config-prettier": "^8.3.0",
-    "faker": "5.5.3",
-    "nyc": "15.1.0",
-    "pkg": "5.3.0",
-    "prettier": "^2.5.1",
-    "ts-node": "^10.4.0",
-    "typescript": "^4.9.4"
+    "@tsconfig/node24": "^24.0.6",
+    "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "pkg": {
-    "scripts": "build/**/*.js"
-  }
+  "private": true
 }

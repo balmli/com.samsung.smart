@@ -14,7 +14,8 @@
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
     "test:typecheck": "tsc --noEmit -p tsconfig.eslint.json",
-    "lint": "npm run format:check && eslint app.ts drivers lib test"
+    "lint": "npm run format:check && eslint app.ts drivers lib test",
+    "diagnostics": "npm ci --prefix cmd --no-audit --no-fund && npm run build --prefix cmd && node cmd/dist/samsung-tv-diagnostics.cjs"
   },
   "repository": {
     "type": "git",

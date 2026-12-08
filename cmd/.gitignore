@@ -1,0 +1,4 @@
+node_modules/
+dist/
+build-test/
+samsung-tv-report-*.md
