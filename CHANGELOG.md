@@ -2,6 +2,13 @@
 
 Release notes for the Samsung SmartTV app, newest first.
 
+#### 2.3.3
+
+- Fixed the on/off state and volume not updating for Samsung TVs after version 2.3.2
+- Allente added to the Launch app list
+- Older encrypted TVs (such as those with an Evolution Kit): key presses are sent more reliably
+- Maintenance update with improved stability
+
 #### 2.3.2
 
 - Added a Samsung TV diagnostics tool that you can run on your computer in front of the TV, to help find connection, power, app and volume problems (see `cmd/README.md`)
