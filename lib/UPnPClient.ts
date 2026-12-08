@@ -7,7 +7,10 @@ const http = require('http.min');
 import {DeviceSettings} from './types';
 import {SamsungConfig} from './SamsungConfig';
 
-const INTERVAL_SSDP_SEARCH = 60 * 60 * 1000;
+// Search again every hour once the RenderingControl service is found. Until then, retry more often:
+// a single SSDP search is one UDP packet, and TVs often don't answer it right after they are turned on.
+export const INTERVAL_SSDP_SEARCH = 60 * 60 * 1000;
+export const INTERVAL_SSDP_SEARCH_RETRY = 30 * 1000;
 const ST_RENDERINGCONTROL = 'urn:schemas-upnp-org:service:RenderingControl:1';
 const SERVICE_TYPES = [ST_RENDERINGCONTROL];
 
@@ -187,7 +190,8 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     }
 
     async search() {
-        if (!this._lastSearch || Date.now() - this._lastSearch > INTERVAL_SSDP_SEARCH) {
+        const interval = this.isServiceRegistered() ? INTERVAL_SSDP_SEARCH : INTERVAL_SSDP_SEARCH_RETRY;
+        if (!this._lastSearch || Date.now() - this._lastSearch > interval) {
             this._lastSearch = Date.now();
             SERVICE_TYPES.map(st => {
                 this.logger.info('UPnP search start, type: ', st);
@@ -206,6 +210,10 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
                 this.logger.info(`SSDP: ${location} ${st}`);
                 this._services.set(st, {});
                 await this._fetchServicesFromLocation(location, st);
+                if (!this._services.get(st)?.controlURL) {
+                    // Allow the next search answer to try again.
+                    this._services.delete(st);
+                }
             }
         }
         this.emit('device', {
