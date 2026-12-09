@@ -43,9 +43,13 @@ Module._load = function () {
     }
     return originalLoad.apply(this, arguments);
 };
-const {SamsungClientImpl} = require("../drivers/Samsung/SamsungClient");
-Module._load = originalLoad;
-delete require.cache[clientPath];
+let SamsungClientImpl: any;
+try {
+    SamsungClientImpl = require("../drivers/Samsung/SamsungClient").SamsungClientImpl;
+} finally {
+    Module._load = originalLoad;
+    delete require.cache[clientPath];
+}
 
 const TOKEN = "17283946";
 const NEW_TOKEN = "55512345";
@@ -105,6 +109,40 @@ describe("Samsung token logging", function () {
         expect(await result).to.equal(NEW_TOKEN);
 
         expect(logged.length).to.be.greaterThan(0);
+        for (const line of logged) {
+            expect(line).to.not.contain(NEW_TOKEN);
+        }
+    });
+});
+
+describe("SamsungDevice.pairDevice token logging", function () {
+    it("does not log the token it stores", async function () {
+        Module._load = function () {
+            const [request] = arguments;
+            if (request === "homey") {
+                return {Device: class {}};
+            }
+            return originalLoad.apply(this, arguments);
+        };
+        let SamsungDevice: any;
+        try {
+            SamsungDevice = require("../drivers/Samsung/device");
+        } finally {
+            Module._load = originalLoad;
+        }
+        const logged: string[] = [];
+        const capture = (...args: any[]) => logged.push(args.map(a => String(a)).join(" "));
+        const stored = new Map<string, any>();
+        const device = Object.create(SamsungDevice.prototype);
+        device.logger = {info: capture, verbose: capture, error: capture, debug: capture};
+        device.pairRetries = 3;
+        device.getSetting = (key: string) => (key === DeviceSettings.tokenAuthSupport ? true : stored.get(key));
+        device.config = {setSetting: async (key: string, value: any) => stored.set(key, value)};
+        device._delay = async () => undefined;
+        device.samsungClient = {pair: async () => NEW_TOKEN};
+
+        await device.pairDevice(0);
+        expect(stored.get(DeviceSettings.token)).to.equal(NEW_TOKEN);
         for (const line of logged) {
             expect(line).to.not.contain(NEW_TOKEN);
         }
