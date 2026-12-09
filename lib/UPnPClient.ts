@@ -236,6 +236,11 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
                     this._refreshingLocation = true;
                     try {
                         await this._fetchServicesFromLocation(location, st);
+                        if (this._services.get(st)?.location === location) {
+                            // Failures at the old address must not pause reads at the new one.
+                            this._stateReadFailures = 0;
+                            this._stateReadPausedUntil = undefined;
+                        }
                     } finally {
                         this._refreshingLocation = false;
                     }

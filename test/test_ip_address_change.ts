@@ -76,6 +76,16 @@ describe("UPnPClient after the TV moves", function () {
         expect(client._services.get(ST).controlURL).to.equal("/old_control");
     });
 
+    it("a moved service is not paused by failures at the old address", async function () {
+        const client = createClient();
+        await answer(client, `${base}/old.xml`);
+        client._stateReadFailures = 6;
+        client._stateReadPausedUntil = Date.now() + 60000;
+        await answer(client, `${base}/new.xml`);
+        expect(client.isStateReadPaused()).to.equal(false);
+        expect(client._stateReadFailures).to.equal(0);
+    });
+
     it("reset forgets the service and searches again at once", async function () {
         const client = createClient();
         let searches = 0;
@@ -84,8 +94,10 @@ describe("UPnPClient after the TV moves", function () {
         };
         await client.search();
         await answer(client, `${base}/old.xml`);
+        client._stateReadPausedUntil = Date.now() + 60000;
         client.reset();
         expect(client._services.size).to.equal(0);
+        expect(client.isStateReadPaused()).to.equal(false);
         await client.search();
         expect(searches).to.equal(2);
     });
@@ -100,9 +112,9 @@ class FakeSocket extends EventEmitter {
 }
 
 describe("SamsungClientImpl.closeConnection", function () {
-    it("closes the open socket, and its close event does not clear a newer connection", async function () {
+    const createClient = () => {
         const device = new HomeyDeviceMock({logger});
-        const client = new SamsungClientImpl({
+        return new SamsungClientImpl({
             // @ts-ignore
             device,
             config: new SamsungConfigImpl({logger}),
@@ -111,20 +123,34 @@ describe("SamsungClientImpl.closeConnection", function () {
             homeyIpUtil: undefined,
             logger,
         });
+    };
+
+    it("closes the open socket and stops its idle timer; the close event clears it", async function () {
+        const client = createClient();
         const old = new FakeSocket();
         old.on("close", () => {
             client.socket = null;
         });
         client.socket = old;
+        client._addSocketTimeout();
 
         client.closeConnection();
         expect(old.closed).to.equal(true);
-        expect(client.socket).to.equal(null);
-
-        const newer = new FakeSocket();
-        client.socket = newer;
+        expect(client.socketTimeout).to.equal(undefined);
         await new Promise(resolve => setImmediate(resolve));
-        expect(client.socket).to.equal(newer);
+        expect(client.socket).to.equal(null);
+    });
+
+    it("a command fails cleanly when the connection is closed right after connecting", async function () {
+        const client = createClient();
+        // @ts-ignore
+        client._connection = async () => {
+            client.socket = null;
+            return true;
+        };
+        let error: any;
+        await client.sendKey("KEY_MUTE").catch((err: any) => (error = err));
+        expect(error).to.equal("errors.conn.readystate_not_open");
     });
 });
 
