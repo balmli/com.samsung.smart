@@ -17,6 +17,9 @@ export function redactToken(text: any): any {
 
 export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     artRequestTimeout = 10000;
+    // Time for the user to answer the permission popup on the TV. Shorter than the diagnostics CLI's own
+    // 60 s limit, so the CLI still explains a popup that was not answered.
+    pairTimeout = 45000;
     // How long to wait for the TV to accept a connection. Long enough for the user to answer the permission popup.
     connectTimeout = 30000;
 
@@ -33,36 +36,63 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         return `http://${ipAddress || this.config.getSetting(DeviceSettings.ipaddress)}:${this.port}/api/v2/`;
     }
 
+    // Settles once: with the token from the TV's first message, or with an error when the TV answers without
+    // a token, the connection fails or closes, or nothing arrives within pairTimeout.
     async pair(): Promise<string> {
-        return new Promise(async (resolve, reject) => {
+        return new Promise((resolve, reject) => {
             const uri = this.getWsUri(true);
             this.logger.info(`Pair to ${uri}`);
 
-            let ws = new WebSocket(uri, {
-                rejectUnauthorized: false,
-            });
+            const ws = this.createWebSocket(uri);
+            let settled = false;
+            const finish = (err?: Error, token?: string) => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                this.device?.homey.clearTimeout(timeout);
+                try {
+                    ws.close();
+                } catch (closeErr: any) {
+                    this.logger.verbose('pair: close failed', closeErr);
+                }
+                if (err) {
+                    this.logger.info('Pair failed:', err.message);
+                    reject(err);
+                } else {
+                    resolve(token!);
+                }
+            };
+            const timeout = this.device?.homey.setTimeout(
+                () => finish(new Error('pairing timed out')),
+                this.pairTimeout,
+            );
 
             ws.on('message', (response: any) => {
                 const message = Buffer.isBuffer(response) ? response.toString() : response;
                 this.logger.verbose('pair: message: ', redactToken(message));
-                const data = JSON.parse(message);
-                ws.close();
+                let data: any;
+                try {
+                    data = JSON.parse(message);
+                } catch (err: any) {
+                    return finish(new Error('invalid message from the TV'));
+                }
+                if (!data || typeof data !== 'object') {
+                    return finish(new Error('invalid message from the TV'));
+                }
 
                 // Got the token
                 if (data.data && data.data.token) {
                     this.logger.verbose('pair: got a token');
-                    resolve(data.data.token);
+                    finish(undefined, data.data.token);
                 } else {
-                    reject();
+                    finish(new Error(`no token (${data.event})`));
                 }
             })
-                .on('close', () => {
-                    ws = null;
-                })
+                .on('close', () => finish(new Error('connection closed')))
                 .on('error', (error: any) => {
                     this.logger.info('Pair error', error);
-                    ws.close();
-                    reject();
+                    finish(error instanceof Error ? error : new Error(String(error)));
                 });
         });
     }
