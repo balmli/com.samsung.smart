@@ -425,6 +425,23 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         });
     }
 
+    // Closes the open connection, so the next command connects with the current settings. The socket's own
+    // close handler clears it; until then a command gets "not open" instead of using the old connection.
+    // A connection still waiting for the TV is settled by its close handler as well.
+    closeConnection() {
+        const socket = this.socket;
+        if (!socket) {
+            return;
+        }
+        this.logger.info('closeConnection');
+        this._clearSocketTimeout();
+        try {
+            socket.close();
+        } catch (err: any) {
+            this.logger.verbose('closeConnection: close failed', err);
+        }
+    }
+
     _addSocketTimeout() {
         this._clearSocketTimeout();
         this.socketTimeout = this.device?.homey.setTimeout(() => this._onSocketTimeout(), this.connectionTimeout);
@@ -454,7 +471,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                     } catch (err: any) {
                         return reject(err);
                     }
-                    if (this.socket.readyState !== WebSocket.OPEN) {
+                    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
                         const msg = self.device?.homey.__('errors.conn.readystate_not_open');
                         self.logger.info('Socket not ready:', msg);
                         return reject(msg);

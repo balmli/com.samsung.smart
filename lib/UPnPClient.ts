@@ -71,6 +71,11 @@ export interface UPnPClient extends EventEmitter {
      *
      */
     search(): Promise<void>;
+
+    /**
+     * Forget the found services and search again on the next search(), e.g. after the IP address changed.
+     */
+    reset(): void;
 }
 
 export class UPnPClientImpl extends EventEmitter implements UPnPClient {
@@ -81,6 +86,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     _lastSearch: any;
     _stateReadFailures = 0;
     _stateReadPausedUntil?: number;
+    private _refreshingLocation = false;
     requestTimeout = SOAP_REQUEST_TIMEOUT_MS;
 
     constructor({config, logger}: {config: SamsungConfig; logger: any}) {
@@ -220,6 +226,14 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
         }
     }
 
+    reset() {
+        this.logger.info('UPnP reset');
+        this._services.clear();
+        this._lastSearch = undefined;
+        this._stateReadFailures = 0;
+        this._stateReadPausedUntil = undefined;
+    }
+
     private async _onResponse(msg: any, rinfo: any) {
         if (rinfo.address && rinfo.address === this.config.getSetting(DeviceSettings.ipaddress)) {
             this.logger.debug('SSDP', msg, rinfo);
@@ -233,6 +247,23 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
                 if (!this._services.get(st)?.controlURL) {
                     // Allow the next search answer to try again.
                     this._services.delete(st);
+                }
+            } else {
+                const service = this._services.get(st);
+                if (service?.controlURL && location && service.location !== location && !this._refreshingLocation) {
+                    // The TV moved, e.g. to a new port or address: replace the service once the new one is read.
+                    this.logger.info(`SSDP: ${st} moved to ${location}`);
+                    this._refreshingLocation = true;
+                    try {
+                        await this._fetchServicesFromLocation(location, st);
+                        if (this._services.get(st)?.location === location) {
+                            // Failures at the old address must not pause reads at the new one.
+                            this._stateReadFailures = 0;
+                            this._stateReadPausedUntil = undefined;
+                        }
+                    } finally {
+                        this._refreshingLocation = false;
+                    }
                 }
             }
         }
