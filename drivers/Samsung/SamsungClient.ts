@@ -9,8 +9,9 @@ const ART_CHANNEL = 'com.samsung.art-app';
 
 export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     artRequestTimeout = 10000;
-    // Time for the user to answer the permission popup on the TV (the diagnostics CLI allows the same).
-    pairTimeout = 60000;
+    // Time for the user to answer the permission popup on the TV. Shorter than the diagnostics CLI's own
+    // 60 s limit, so the CLI still explains a popup that was not answered.
+    pairTimeout = 45000;
 
     protected getApplicationRequestError(statusCode: number): string | undefined {
         return statusCode === 401 ? this.device?.homey.__('errors.app_request_401') : undefined;
@@ -64,6 +65,9 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                 try {
                     data = JSON.parse(message);
                 } catch (err: any) {
+                    return finish(new Error('invalid message from the TV'));
+                }
+                if (!data || typeof data !== 'object') {
                     return finish(new Error('invalid message from the TV'));
                 }
 

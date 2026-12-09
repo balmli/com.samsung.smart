@@ -100,5 +100,23 @@ describe("SamsungClientImpl.pair", function () {
         await tick();
         sockets[0].receive("not json");
         expect(await outcome(result)).to.equal("rejected: invalid message from the TV");
+        expect(sockets[0].closed).to.equal(true);
+    });
+
+    it("rejects when the message is JSON null", async function () {
+        const {client, sockets} = createClient();
+        const result = client.pair();
+        await tick();
+        sockets[0].receive("null");
+        expect(await outcome(result)).to.equal("rejected: invalid message from the TV");
+    });
+
+    it("rejects when the socket fails", async function () {
+        const {client, sockets} = createClient();
+        const result = client.pair();
+        await tick();
+        sockets[0].emit("error", new Error("connect ECONNREFUSED"));
+        expect(await outcome(result)).to.equal("rejected: connect ECONNREFUSED");
+        expect(sockets[0].closed).to.equal(true);
     });
 });
