@@ -123,3 +123,56 @@ describe("redactToken", function () {
         );
     });
 });
+
+describe("Samsung Encrypted pairing key logging", function () {
+    it("does not log the session id or AES key from pairing", async function () {
+        const Module = require("module");
+        const originalLoad = Module._load;
+        Module._load = function () {
+            const [request] = arguments;
+            if (request === "homey") {
+                return {Driver: class {}};
+            }
+            return originalLoad.apply(this, arguments);
+        };
+        const SamsungEncryptedDriver = require("../drivers/SamsungEncrypted/driver");
+        Module._load = originalLoad;
+
+        const logged: string[] = [];
+        const capture = (...args: any[]) => {
+            logged.push(args.map(a => (typeof a === "string" ? a : JSON.stringify(a))).join(" "));
+        };
+        const handlers = new Map<string, Function>();
+        const driver = Object.create(SamsungEncryptedDriver.prototype);
+        driver.log = capture;
+        driver.logger = {info: capture, verbose: capture, error: capture, debug: capture};
+        driver.homey = {__: (key: string) => key};
+        driver.config = {setSetting: async () => undefined};
+        driver.samsungClient = {
+            getInfo: async () => ({DeviceName: "TV", ModelName: "UE48H6400", Model: "14_X"}),
+            modelClass: () => "sakep",
+        };
+        driver.samsungEncryptedClient = {
+            getDuidFromInfo: () => "duid",
+            confirmPin: async () => "request-1",
+            acknowledgeRequestId: async () => ({sessionId: "SESSION-9876", aesKey: "AESKEY-ABCDEF"}),
+            showPinPage: async () => undefined,
+            startPairing: async () => undefined,
+            hidePinPage: async () => undefined,
+        };
+        const session = {
+            setHandler: (event: string, handler: Function) => handlers.set(event, handler),
+            showView: async () => undefined,
+        };
+        await driver.onPair(session);
+        await handlers.get("ip_address_entered")!({ipaddress: "192.0.2.10"});
+        expect(await handlers.get("pincode")!(["1", "2", "3", "4"])).to.equal(true);
+        // A second attempt logs the devices again, which now carry the keys.
+        await handlers.get("pincode")!(["1", "2", "3", "4"]).catch(() => undefined);
+
+        for (const line of logged) {
+            expect(line).to.not.contain("SESSION-9876");
+            expect(line).to.not.contain("AESKEY-ABCDEF");
+        }
+    });
+});
