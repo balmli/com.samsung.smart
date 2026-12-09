@@ -12,6 +12,8 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     // Time for the user to answer the permission popup on the TV. Shorter than the diagnostics CLI's own
     // 60 s limit, so the CLI still explains a popup that was not answered.
     pairTimeout = 45000;
+    // How long to wait for the TV to accept a connection. Long enough for the user to answer the permission popup.
+    connectTimeout = 30000;
 
     protected getApplicationRequestError(statusCode: number): string | undefined {
         return statusCode === 401 ? this.device?.homey.__('errors.app_request_401') : undefined;
@@ -301,18 +303,58 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                 const uri = this.getWsUri(tokenAuthSupport, token);
 
                 const self = this;
-
-                this.socket = new WebSocket(uri, {
-                    rejectUnauthorized: false,
-                });
+                const socket = this.createWebSocket(uri);
+                this.socket = socket;
 
                 this.logger.verbose('_connection', tokenAuthSupport, token, uri);
 
-                this.socket
+                // Settles once: on ms.channel.connect, or with an error. Until then, any other end of the
+                // connection (refused permission, close, no answer) must reject, or the command queue stays blocked.
+                let settled = false;
+                const connected = () => {
+                    if (!settled) {
+                        settled = true;
+                        this.device?.homey.clearTimeout(connectTimer);
+                        resolve(true);
+                    }
+                };
+                const failed = (msg: any) => {
+                    if (settled) {
+                        return;
+                    }
+                    settled = true;
+                    this.device?.homey.clearTimeout(connectTimer);
+                    if (this.socket === socket) {
+                        this._clearSocketTimeout();
+                        this.socket = null;
+                    }
+                    try {
+                        socket.close();
+                    } catch (closeErr: any) {
+                        this.logger.verbose('_connection: close failed', closeErr);
+                    }
+                    reject(msg);
+                };
+                const connectTimer = this.device?.homey.setTimeout(() => {
+                    const msg = self.device?.homey.__('errors.conn.connection_timedout');
+                    self.logger.info(`Socket connect timeout:`, msg);
+                    failed(msg);
+                }, this.connectTimeout);
+
+                socket
                     .on('message', (response: any) => {
                         const message = Buffer.isBuffer(response) ? response.toString() : response;
                         this.logger.verbose('WS message: ', message);
-                        const data = JSON.parse(message);
+                        let data: any;
+                        try {
+                            data = JSON.parse(message);
+                        } catch (err: any) {
+                            this.logger.info('_connection: invalid message from the TV');
+                            return;
+                        }
+                        if (!data || typeof data !== 'object') {
+                            return;
+                        }
 
                         if (data.event === 'ms.channel.connect') {
                             if (data.data && data.data.token) {
@@ -325,7 +367,15 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
 
                             this._addSocketTimeout();
 
-                            resolve(true);
+                            connected();
+                        } else if (data.event === 'ms.channel.unauthorized') {
+                            const msg = self.device?.homey.__('errors.conn.unauthorized');
+                            self.logger.info(`Socket unauthorized:`, msg);
+                            failed(msg);
+                        } else if (data.event === 'ms.channel.timeOut') {
+                            const msg = self.device?.homey.__('errors.conn.connection_timedout');
+                            self.logger.info(`Socket timeout:`, msg);
+                            failed(msg);
                         } else if (data.event === 'ed.installedApp.get') {
                             try {
                                 const apps = data.data.data;
@@ -338,42 +388,51 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                         }
                     })
                     .on('close', () => {
-                        this._clearSocketTimeout();
-                        this.socket = null;
+                        if (this.socket === socket) {
+                            this._clearSocketTimeout();
+                            this.socket = null;
+                        }
+                        const msg = self.device?.homey.__('errors.conn.connection_closed');
+                        failed(msg);
                     })
                     .on('error', (err: any) => {
+                        if (settled) {
+                            // Errors after the connection was accepted or given up are handled by 'close'.
+                            self.logger.verbose('Socket error after connect:', err?.message ?? err);
+                            return;
+                        }
                         if (err.code && err.code === 'ECONNREFUSED') {
                             const msg = self.device?.homey.__('errors.connection_refused', {
                                 address: err.address,
                                 port: err.port,
                             });
                             self.logger.info(`Socket connect failed:`, msg);
-                            reject(msg);
+                            failed(msg);
                         } else if (err.code && err.code === 'EHOSTUNREACH') {
                             const msg = self.device?.homey.__('errors.connection_hostunreachable', {
                                 address: err.address,
                                 port: err.port,
                             });
                             self.logger.info(`Socket connect failed:`, msg);
-                            reject(msg);
+                            failed(msg);
                         } else if (err.code && err.code === 'ENETUNREACH') {
                             const msg = self.device?.homey.__('errors.connection_netunreachable', {
                                 address: err.address,
                                 port: err.port,
                             });
                             self.logger.info(`Socket connect failed:`, msg);
-                            reject(msg);
+                            failed(msg);
                         } else if ((err.code && err.code === 'ETIMEDOUT') || err.toString().indexOf('ETIMEDOUT') >= 0) {
                             const msg = self.device?.homey.__('errors.conn.connection_timedout');
                             self.logger.info(`Socket timeout:`, msg);
-                            reject(msg);
+                            failed(msg);
                         } else if (
                             (err.code && err.code === 'ECONNRESET') ||
                             err.toString().indexOf('ECONNRESET') >= 0
                         ) {
                             const msg = self.device?.homey.__('errors.conn.connection_reset');
                             self.logger.info(`Socket connection reset:`, msg);
-                            reject(msg);
+                            failed(msg);
                         } else if (err.toString().indexOf('invalid status code 1005') >= 0) {
                             if (
                                 !this.config.getSetting(DeviceSettings.tokenAuthSupport) ||
@@ -381,15 +440,15 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                             ) {
                                 const msg = self.device?.homey.__('errors.conn.token_missing');
                                 self.logger.info(`Socket token:`, msg);
-                                reject(msg);
+                                failed(msg);
                             } else {
                                 const msg = self.device?.homey.__('errors.conn.token_error');
                                 self.logger.info(`Socket token:`, msg);
-                                reject(msg);
+                                failed(msg);
                             }
                         } else {
                             self.logger.error('Socket error:', err);
-                            reject(self.device?.homey.__('errors.connection_unknown', {message: err}));
+                            failed(self.device?.homey.__('errors.connection_unknown', {message: err}));
                         }
                     });
             }
