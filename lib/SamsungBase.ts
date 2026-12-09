@@ -196,7 +196,8 @@ export class SamsungBase implements SamsungClient {
         this.connectionTimeout = connectionTimeout || 2 * 60 * 1000;
         this.homeyIpUtil = homeyIpUtil;
         this.logger = logger;
-        this._apps = appCodes;
+        // Each TV gets its own copy: apps found on one TV must not show up in another TV's list.
+        this._apps = appCodes.map(app => ({...app}));
         this._commandQueue = new PQueue({concurrency: 1});
     }
 
@@ -465,7 +466,7 @@ export class SamsungBase implements SamsungClient {
     }
 
     findApp(appId: string) {
-        for (let app of appCodes) {
+        for (let app of this._apps) {
             if (app.appId === appId || app.dialId === appId) {
                 return app;
             }
