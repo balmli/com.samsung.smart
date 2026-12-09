@@ -7,7 +7,7 @@ const expect = require("chai").expect;
 import {DeviceSettings} from "../lib/types";
 import {HomeyDeviceMock} from "./HomeyDevice";
 
-const created: {uri: string; options: any}[] = [];
+const created: {uri: string; options: any; socket: FakeWebSocket}[] = [];
 
 class FakeWebSocket extends EventEmitter {
     static OPEN = 1;
@@ -15,7 +15,7 @@ class FakeWebSocket extends EventEmitter {
 
     constructor(uri: string, options: any) {
         super();
-        created.push({uri, options});
+        created.push({uri, options, socket: this});
     }
 
     send(message: string, callback?: (err?: any) => void) {
@@ -90,9 +90,16 @@ describe("TLS certificate checks", function () {
         });
         client.artRequestTimeout = 10;
 
-        client.pair().catch(() => undefined);
-        client._connection().catch(() => undefined);
+        const pairing = client.pair().catch(() => undefined);
+        const connecting = client._connection().catch(() => undefined);
         await client.artMode(true).catch(() => undefined);
+
+        // Close the fake sockets, so pairing and connecting settle and clear their timers.
+        // Pending timers would keep Mocha from exiting for up to 45 seconds.
+        for (const {socket} of created) {
+            socket.emit("close");
+        }
+        await Promise.all([pairing, connecting]);
         client._clearSocketTimeout();
 
         expect(created.map(c => c.uri.split("/api")[0])).to.eql([
