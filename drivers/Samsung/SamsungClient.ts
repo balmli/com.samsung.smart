@@ -366,6 +366,25 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         });
     }
 
+    // Closes the open connection, so the next command connects with the current settings.
+    closeConnection() {
+        const socket = this.socket;
+        if (!socket) {
+            return;
+        }
+        this.logger.info('closeConnection');
+        this._clearSocketTimeout();
+        this.socket = null;
+        // The old socket's close event must not clear a newer connection.
+        socket.removeAllListeners('close');
+        socket.removeAllListeners('message');
+        try {
+            socket.close();
+        } catch (err: any) {
+            this.logger.verbose('closeConnection: close failed', err);
+        }
+    }
+
     _addSocketTimeout() {
         this._clearSocketTimeout();
         this.socketTimeout = this.device?.homey.setTimeout(() => this._onSocketTimeout(), this.connectionTimeout);

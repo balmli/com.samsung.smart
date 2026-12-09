@@ -173,7 +173,13 @@ module.exports = class SamsungDevice extends BaseDevice {
         newSettings: object;
         changedKeys: string[];
     }): Promise<string | void> {
+        if (changedKeys.includes('ipaddress') || changedKeys.includes('tokenAuthSupport')) {
+            // An open connection keeps using the old address or protocol.
+            (this.samsungClient as SamsungClientImpl).closeConnection();
+        }
         if (changedKeys.includes('ipaddress')) {
+            // Volume control (UPnP) would keep using the service found at the old address.
+            this.upnpClient.reset();
             // @ts-ignore
             this.checkIPAddress(newSettings.ipaddress);
             // @ts-ignore
