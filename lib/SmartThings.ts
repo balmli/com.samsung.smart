@@ -81,9 +81,13 @@ export class SmartThingsClientImpl implements SmartThingsClient {
                 response.response.statusCode,
                 response.response.statusMessage,
             );
+            // The body is not always SmartThings' JSON error (e.g. empty, or text from a gateway).
+            const data = response.data;
+            const message =
+                data?.error?.message ?? (typeof data === 'string' ? data.trim().substring(0, 200) : undefined) ?? '';
             throw new Error(
                 this.device.homey.__('errors.smartthings.failed_changing_input_source', {
-                    message: response.data.error.message,
+                    message,
                     statusCode: response.response.statusCode,
                     statusMessage: response.response.statusMessage,
                 }),
