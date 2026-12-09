@@ -67,18 +67,17 @@ describe("_commands", function () {
     });
     describe("repeat count", function () {
         it("rejects a huge count without expanding it", function () {
-            const started = Date.now();
+            // Array(4294967296) can't be created, so expanding first throws a RangeError instead.
             expect(function () {
-                samsungClient._commands('KEY_UP*30000000')
+                samsungClient._commands('KEY_UP*4294967296')
             }).to.throw('errors.invalid_number_of_keys');
-            expect(Date.now() - started).to.be.lessThan(100);
         });
         it("counts repeats across keys", function () {
             expect(function () {
                 samsungClient._commands('KEY_UP*60,KEY_DOWN*41')
             }).to.throw('errors.invalid_number_of_keys');
         });
-        for (const count of ['abc', '-1', '0', '1.5', '']) {
+        for (const count of ['abc', '-1', '0', '1.5', '', '2*3']) {
             it(`rejects the count '${count}' with a validation error`, function () {
                 expect(function () {
                     samsungClient._commands(`KEY_UP*${count}`)
