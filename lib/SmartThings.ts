@@ -179,15 +179,23 @@ export class SmartThingsClientImpl implements SmartThingsClient {
     private async sendSmartThingsCommand(deviceId: string, commands: any) {
         const token = await this.getStToken();
         this.logger.debug('sendSmartThingsCommand', commands);
-        return http.post(
+        // Without json: true, so an answer that is not JSON (e.g. an HTML page from a gateway) does not reject
+        // with a parse error. http.min still sends the object as JSON. The answer is parsed here instead.
+        const result = await http.post(
             {
                 uri: `${SMARTTHINGS_API}/devices/${deviceId}/commands`,
                 headers: {
                     Authorization: `Bearer ${token}`,
+                    accept: 'application/json',
                 },
-                json: true,
             },
             {commands: commands},
         );
+        try {
+            result.data = JSON.parse(result.data || '{}');
+        } catch (err: any) {
+            // Keep the text.
+        }
+        return result;
     }
 }
