@@ -13,6 +13,7 @@ Module._load = function () {
 };
 const SamsungDriver = require("../drivers/Samsung/driver");
 Module._load = originalLoad;
+const {UPnPClientImpl} = require("../lib/UPnPClient");
 
 const tv = (id: string, name: string) => ({
     id,
@@ -48,6 +49,15 @@ function startPairing(answers: Record<string, any>) {
 }
 
 describe("Samsung pairing", function () {
+    // No SSDP multicast from tests: an active search keeps the test process running.
+    const search = UPnPClientImpl.prototype.search;
+    before(function () {
+        UPnPClientImpl.prototype.search = async () => undefined;
+    });
+    after(function () {
+        UPnPClientImpl.prototype.search = search;
+    });
+
     it("keeps searching after a device that answers port 8001 without a device object", async function () {
         const {handlers} = startPairing({
             "192.0.2.20": {},
