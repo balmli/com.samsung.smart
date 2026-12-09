@@ -299,6 +299,15 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
 
     async _connection() {
         return new Promise((resolve, reject) => {
+            // A socket that is closing (ws waits up to 30 s for the TV to answer the close) is not reused.
+            if (
+                this.socket &&
+                this.socket.readyState !== WebSocket.CONNECTING &&
+                this.socket.readyState !== WebSocket.OPEN
+            ) {
+                this._clearSocketTimeout();
+                this.socket = null;
+            }
             if (this.socket) {
                 this._addSocketTimeout();
                 resolve(true);
@@ -463,20 +472,28 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         });
     }
 
-    // Closes the open connection, so the next command connects with the current settings. The socket's own
-    // close handler clears it; until then a command gets "not open" instead of using the old connection.
-    // A connection still waiting for the TV is settled by its close handler as well.
+    // Closes the open connection, so the next command connects with the current settings. The reference is
+    // dropped at once: ws can wait up to 30 s for the close to finish, and the next command must not wait
+    // for that. The socket's handlers only act while it is the current socket. A connection still waiting
+    // for the TV is settled by its close handler.
     closeConnection() {
         const socket = this.socket;
         if (!socket) {
             return;
         }
         this.logger.info('closeConnection');
+        this._dropSocket(socket);
+    }
+
+    private _dropSocket(socket: any) {
         this._clearSocketTimeout();
+        if (this.socket === socket) {
+            this.socket = null;
+        }
         try {
             socket.close();
         } catch (err: any) {
-            this.logger.verbose('closeConnection: close failed', err);
+            this.logger.verbose('close failed', err);
         }
     }
 
@@ -495,7 +512,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     _onSocketTimeout() {
         if (this.socket) {
             this.logger.verbose('_onSocketTimeout');
-            this.socket.close();
+            this._dropSocket(this.socket);
         }
     }
 

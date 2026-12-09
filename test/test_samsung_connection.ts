@@ -177,3 +177,71 @@ describe("SamsungClientImpl connection", function () {
         sockets[0].close();
     });
 });
+
+// ws waits up to 30 s for the TV to answer a close before it emits 'close'. Until then the socket is CLOSING.
+describe("SamsungClientImpl while the old connection is closing", function () {
+    const keepClosing = (socket: FakeSocket) => {
+        socket.close = () => {
+            socket.closed = true;
+            socket.readyState = 2;
+        };
+    };
+
+    it("closeConnection: the next key opens a new connection", async function () {
+        const {client, sockets} = createClient();
+        const first = client.sendKey("KEY_1");
+        await tick();
+        sockets[0].connect();
+        expect(await outcome(first)).to.equal("resolved");
+
+        keepClosing(sockets[0]);
+        client.closeConnection();
+
+        const second = client.sendKey("KEY_2");
+        await tick();
+        expect(sockets.length).to.equal(2);
+        sockets[1].connect();
+        expect(await outcome(second)).to.equal("resolved");
+        expect(sockets[1].sent[0].params.DataOfCmd).to.equal("KEY_2");
+
+        // The late close event of the old socket does not drop the new connection.
+        sockets[0].emit("close");
+        expect(client.socket).to.equal(sockets[1]);
+        sockets[1].close();
+    });
+
+    it("idle timeout: the next key opens a new connection", async function () {
+        const {client, sockets} = createClient();
+        const first = client.sendKey("KEY_1");
+        await tick();
+        sockets[0].connect();
+        expect(await outcome(first)).to.equal("resolved");
+
+        keepClosing(sockets[0]);
+        client._onSocketTimeout();
+
+        const second = client.sendKey("KEY_2");
+        await tick();
+        expect(sockets.length).to.equal(2);
+        sockets[1].connect();
+        expect(await outcome(second)).to.equal("resolved");
+        sockets[1].close();
+    });
+
+    it("a socket found CLOSING is not reused", async function () {
+        const {client, sockets} = createClient();
+        const first = client.sendKey("KEY_1");
+        await tick();
+        sockets[0].connect();
+        expect(await outcome(first)).to.equal("resolved");
+
+        sockets[0].readyState = 2;
+
+        const second = client.sendKey("KEY_2");
+        await tick();
+        expect(sockets.length).to.equal(2);
+        sockets[1].connect();
+        expect(await outcome(second)).to.equal("resolved");
+        sockets[1].close();
+    });
+});
