@@ -12,6 +12,11 @@ import {SmartThingsClient} from './SmartThings';
 
 import {keycodes} from './keys';
 
+// Polling the TV more often than this is not supported.
+const MIN_POLL_INTERVAL = 10;
+// The poll_interval setting's max in the manifest.
+const MAX_POLL_INTERVAL = 1000;
+
 const NAME_NOT_SET = 'notset';
 const MODEL_NAME_UNKNOWN = 'unknown';
 
@@ -355,15 +360,31 @@ export class BaseDevice extends Homey.Device {
         }
     }
 
-    schedulePowerStatePolling(polling_interval?: number) {
+    // Seconds between power-state polls from the poll_interval setting: 0 turns polling off, shorter
+    // intervals than MIN_POLL_INTERVAL are raised to it, and longer than MAX_POLL_INTERVAL lowered to it
+    // (a stored value above the manifest limit would otherwise overflow the timer).
+    pollIntervalSeconds(pollInterval: any = this.getSettings().poll_interval): number | undefined {
+        if (pollInterval === 0) {
+            return undefined;
+        }
+        if (typeof pollInterval !== 'number' || !Number.isFinite(pollInterval)) {
+            return MIN_POLL_INTERVAL;
+        }
+        return Math.min(MAX_POLL_INTERVAL, Math.max(MIN_POLL_INTERVAL, pollInterval));
+    }
+
+    // Schedules the next poll. A positive delay (in seconds) runs the next poll after that delay once, and 0
+    // turns polling off. Without a usable delay, the next poll follows the poll_interval setting.
+    schedulePowerStatePolling(delay?: number) {
         this.clearPowerStatePolling();
-        const settings = this.getSettings();
-        if (polling_interval || settings.poll_interval >= 10) {
-            const pollInterval = polling_interval || settings.poll_interval || 10;
-            this.powerStatePollingTimeout = this.homey.setTimeout(
-                this.doPowerStatePolling.bind(this),
-                pollInterval * 1000,
-            );
+        const seconds =
+            delay === 0
+                ? undefined
+                : typeof delay === 'number' && Number.isFinite(delay) && delay > 0
+                  ? Math.min(delay, MAX_POLL_INTERVAL)
+                  : this.pollIntervalSeconds();
+        if (seconds !== undefined) {
+            this.powerStatePollingTimeout = this.homey.setTimeout(this.doPowerStatePolling.bind(this), seconds * 1000);
         }
     }
 
