@@ -99,7 +99,7 @@ export class BaseDevice extends Homey.Device {
         });
 
         this.registerCapabilityListener('volume_mute', async (value, opts) => {
-            return this.samsungClient.sendKey('KEY_MUTE');
+            return this.setMuted(value);
         });
 
         this.registerCapabilityListener('volume_up', async (value, opts) => {
@@ -117,6 +117,11 @@ export class BaseDevice extends Homey.Device {
         this.registerCapabilityListener('channel_down', async (value, opts) => {
             return this.samsungClient.sendKey('KEY_CHDOWN');
         });
+    }
+
+    // KEY_MUTE toggles. The maintained driver overrides this to set the requested state.
+    async setMuted(muted: boolean): Promise<void> {
+        return this.samsungClient.sendKey('KEY_MUTE');
     }
 
     onKeyAutocomplete(query: string, args: any): Promise<FlowCard.ArgumentAutocompleteResults> {

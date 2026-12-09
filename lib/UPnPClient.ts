@@ -45,10 +45,15 @@ export interface UPnPClient extends EventEmitter {
     getMute(): Promise<boolean | undefined>;
 
     /**
-     * Set the mute state of the TV.
+     * Set the mute state of the TV. Rejects when the TV does not accept it.
      * @param muted
      */
     setMute(muted: boolean): Promise<void>;
+
+    /**
+     * Whether the TV's RenderingControl service has been found.
+     */
+    isServiceRegistered(): boolean;
 
     /**
      *
@@ -147,7 +152,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
         }
     }
 
-    private isServiceRegistered(): boolean {
+    isServiceRegistered(): boolean {
         return !!this._services.get(ST_RENDERINGCONTROL)?.controlURL;
     }
 
@@ -186,6 +191,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
             this.logger.info(`Set mute: ${muted}`);
         } catch (err: any) {
             this.logger.info(`Set mute failed:`, err.message);
+            throw err;
         }
     }
 
