@@ -21,6 +21,13 @@ const SERVICE_TYPES = [ST_RENDERINGCONTROL];
 export const STATE_READ_MAX_FAILURES = 6;
 export const STATE_READ_PAUSE_MS = 10 * 60 * 1000;
 
+export class UPnPNotAvailableError extends Error {
+    constructor(serviceType: string) {
+        super(`Missing service type: ${serviceType}`);
+        this.name = 'UPnPNotAvailableError';
+    }
+}
+
 export interface UPnPClient extends EventEmitter {
     /**
      * Check if the TV is online.
@@ -34,7 +41,8 @@ export interface UPnPClient extends EventEmitter {
     getVolume(): Promise<number | undefined>;
 
     /**
-     * Set the volume of the TV.
+     * Set the volume of the TV. Rejects when the TV does not accept it, with an UPnPNotAvailableError
+     * when the RenderingControl service has not been found.
      * @param volume
      */
     setVolume(volume: number): Promise<void>;
@@ -128,6 +136,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
             this.logger.info(`Set volume: ${volume}`);
         } catch (err: any) {
             this.logger.info(`Set volume failed:`, err.message);
+            throw err;
         }
     }
 
@@ -262,8 +271,9 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
 
     private async soapRequest(serviceType: any, action: any, args: any): Promise<any> {
         const service = this._services.get(serviceType);
-        if (!service) {
-            throw new Error(`Missing service type: ${serviceType}`);
+        // While the service description is being fetched, a placeholder without controlURL is stored.
+        if (!service?.controlURL) {
+            throw new UPnPNotAvailableError(serviceType);
         }
         const uri = `${service.url}${service.controlURL}`;
         const body = `<?xml version="1.0" encoding="utf-8"?>

@@ -74,6 +74,10 @@
       "art_mode_failed": "Unable to set Art Mode (__message__).",
       "art_mode_timeout": "The TV did not answer the Art Mode request. Is it on or in Art Mode?"
     },
+    "volume": {
+      "not_available": "Volume control is not available yet. The TV has not answered the volume control (UPnP) search.",
+      "set_failed": "The TV did not accept the volume (__message__)."
+    },
     "app": {
       "start_youtube": "Unable to start YouTube (__message__)."
     },

@@ -6,7 +6,7 @@ import {Logger} from './Logger';
 import {SamsungConfig, SamsungConfigImpl} from './SamsungConfig';
 import {HomeyIpUtil, HomeyIpUtilImpl} from './HomeyIpUtil';
 import {SamsungClient} from './SamsungBase';
-import {UPnPClient, UPnPClientImpl} from './UPnPClient';
+import {UPnPClient, UPnPClientImpl, UPnPNotAvailableError} from './UPnPClient';
 import {DeviceSettings} from './types';
 import {SmartThingsClient} from './SmartThings';
 
@@ -95,7 +95,7 @@ export class BaseDevice extends Homey.Device {
         });
 
         this.registerCapabilityListener('volume_set', async (value, opts) => {
-            return this.upnpClient.setVolume(Math.round(value * this.getSetting(DeviceSettings.max_volume)));
+            return this.setVolume(value);
         });
 
         this.registerCapabilityListener('volume_mute', async (value, opts) => {
@@ -117,6 +117,19 @@ export class BaseDevice extends Homey.Device {
         this.registerCapabilityListener('channel_down', async (value, opts) => {
             return this.samsungClient.sendKey('KEY_CHDOWN');
         });
+    }
+
+    // Sets the volume (0 to 1 of the max volume setting). Rejects with a translated message when the TV
+    // does not accept it, so Homey shows the error instead of keeping a volume the TV did not get.
+    async setVolume(value: number): Promise<void> {
+        try {
+            await this.upnpClient.setVolume(Math.round(value * this.getSetting(DeviceSettings.max_volume)));
+        } catch (err: any) {
+            if (err instanceof UPnPNotAvailableError) {
+                throw new Error(this.homey.__('errors.volume.not_available'));
+            }
+            throw new Error(this.homey.__('errors.volume.set_failed', {message: err?.message ?? String(err)}));
+        }
     }
 
     onKeyAutocomplete(query: string, args: any): Promise<FlowCard.ArgumentAutocompleteResults> {
