@@ -1,6 +1,6 @@
 import {appCodes} from '../../../lib/apps';
 import {DeviceSettings} from '../../../lib/types';
-import {legacyComputerMac} from '../clients';
+import {legacyComputerMac, translate, TV_ANSWER_TIMEOUT_MS} from '../clients';
 import type {Context} from '../context';
 import {TOTAL_STEPS} from '../context';
 import {errorText, TimeoutError, withTimeout} from '../log';
@@ -30,15 +30,21 @@ function observationStatus(o: Observation): CheckStatus {
     return o === 'yes' ? 'pass' : o === 'no' ? 'fail' : 'warn';
 }
 
-function describeConnectError(err: unknown, unauthorized?: string): string {
+/** True for the Samsung client's own pairing and connect timeouts, which end the wait like the CLI's limit. */
+function isClientTimeout(err: unknown): boolean {
+    const text = err instanceof Error ? err.message : String(err);
+    return text === 'pairing timed out' || text === translate('errors.conn.connection_timedout');
+}
+
+export function describeConnectError(err: unknown, unauthorized?: string): string {
     if (unauthorized?.includes('unauthorized')) {
         return 'The TV refused the connection. Deny was chosen on the TV, or the TV blocks new devices.';
     }
     if (unauthorized?.includes('timeOut')) {
         return 'Nobody answered the question on the TV in time.';
     }
-    if (err instanceof TimeoutError) {
-        return `${err.message}. The question on the TV was not answered, or the TV never showed it.`;
+    if (err instanceof TimeoutError || isClientTimeout(err)) {
+        return `${errorText(err)}. The question on the TV was not answered, or the TV never showed it.`;
     }
     return errorText(err);
 }
@@ -82,7 +88,7 @@ async function connectSamsung(ctx: Context): Promise<boolean> {
     config.setSetting(DeviceSettings.modelName, device.modelName);
 
     out.instruction('Look at the TV now. It may ask if you want to allow "homey" to connect.');
-    out.instruction('Choose "Allow" with the TV remote. You have 60 seconds.');
+    out.instruction(`Choose "Allow" with the TV remote. You have ${TV_ANSWER_TIMEOUT_MS / 1000} seconds.`);
     out.text('       (Homey uses the same name, so allowing it here also helps Homey later.)');
     await waitForEnter('Press Enter to connect, then look at the TV...');
 
@@ -92,7 +98,7 @@ async function connectSamsung(ctx: Context): Promise<boolean> {
         try {
             const token = await withTimeout(
                 Promise.race([client.pair(), watch.promise]),
-                60000,
+                TV_ANSWER_TIMEOUT_MS,
                 'Waiting for "Allow" on the TV',
             );
             await config.setSetting(DeviceSettings.token, token);
@@ -119,7 +125,7 @@ async function connectSamsung(ctx: Context): Promise<boolean> {
     try {
         await withTimeout(
             Promise.race([ctx.clients!.client._connection(), watch.promise]),
-            60000,
+            TV_ANSWER_TIMEOUT_MS,
             'Connecting to the TV',
         );
     } catch (err) {
