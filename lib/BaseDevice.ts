@@ -12,6 +12,9 @@ import {SmartThingsClient} from './SmartThings';
 
 import {keycodes} from './keys';
 
+const NAME_NOT_SET = 'notset';
+const MODEL_NAME_UNKNOWN = 'unknown';
+
 export class BaseDevice extends Homey.Device {
     logger: any;
     config!: SamsungConfig;
@@ -25,6 +28,7 @@ export class BaseDevice extends Homey.Device {
     powerStatePollingTimeout?: NodeJS.Timeout;
     protected wakeRetries: number = 0;
     protected deleted?: boolean;
+    protected modelNameFetched?: boolean;
 
     async initDevice(deviceType: string) {
         // @ts-ignore
@@ -457,31 +461,44 @@ export class BaseDevice extends Homey.Device {
         }
     }
 
+    // Reads the TV's name and model once per app run, and only stores values the TV actually answered with.
+    // A failed request stores nothing, so the next poll tries again. Placeholders stored by older versions
+    // after a failed request count as missing.
     async shouldFetchModelName() {
-        if (!this.getSetting(DeviceSettings.name) || !this.getSetting(DeviceSettings.modelName)) {
-            let name = 'notset';
-            let modelName = 'unknown';
-            try {
-                const info = await this.samsungClient.getInfo();
-                this.logger.verbose('shouldFetchModelName', info);
-                if (info && info.name) {
-                    name = info.name;
-                }
-                if (info && info.device && info.device.modelName) {
-                    modelName = info.device.modelName;
-                } else if (info && info.device && info.device.ModelName) {
-                    modelName = info.device.ModelName;
-                }
-            } catch (err) {
-                this.logger.info('Fetching device info failed', err);
-            } finally {
-                await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
-                await this.config
-                    .setSetting(DeviceSettings.modelName, modelName)
-                    .catch((err: any) => this.logger.error(err));
-                this.logger.info(`Device settings updated. name: ${name}, modelName: ${modelName}`);
-            }
+        if (this.modelNameFetched) {
+            return;
         }
+        const isMissing = (value: any) => !value || value === NAME_NOT_SET || value === MODEL_NAME_UNKNOWN;
+        const storedName = this.getSetting(DeviceSettings.name);
+        const storedModelName = this.getSetting(DeviceSettings.modelName);
+        if (!isMissing(storedName) && !isMissing(storedModelName)) {
+            return;
+        }
+
+        let info: any;
+        try {
+            info = await this.samsungClient.getInfo();
+            this.logger.verbose('shouldFetchModelName', info);
+        } catch (err) {
+            this.logger.info('Fetching device info failed', err);
+        }
+        if (!info) {
+            this.logger.info('Fetching device info failed, will try again');
+            return;
+        }
+        this.modelNameFetched = true;
+
+        const name = info.name || NAME_NOT_SET;
+        const modelName = info.device?.modelName || info.device?.ModelName || MODEL_NAME_UNKNOWN;
+        if (isMissing(storedName) && name !== storedName) {
+            await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
+        }
+        if (isMissing(storedModelName) && modelName !== storedModelName) {
+            await this.config
+                .setSetting(DeviceSettings.modelName, modelName)
+                .catch((err: any) => this.logger.error(err));
+        }
+        this.logger.info(`Device settings updated. name: ${name}, modelName: ${modelName}`);
     }
 
     async fetchState() {
