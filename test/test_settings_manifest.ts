@@ -22,7 +22,10 @@ const checkNumberSetting = (where: string, setting: any) => {
 describe("Settings manifest", function () {
     it("shared number settings have a min and a max", function () {
         const dir = ".homeycompose/drivers/settings";
-        const settings = fs.readdirSync(path.join(root, dir)).map(file => readJson(`${dir}/${file}`));
+        const settings = fs
+            .readdirSync(path.join(root, dir))
+            .filter(file => file.endsWith(".json"))
+            .map(file => readJson(`${dir}/${file}`));
         const numbers = settings.filter(setting => setting.type === "number");
         expect(numbers.map(setting => setting.id)).to.include.members(["delay_keys", "delay_channel_keys", "poll_interval"]);
         for (const setting of numbers) {
