@@ -17,8 +17,8 @@ export function redactToken(text: any): any {
 
 export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     artRequestTimeout = 10000;
-    // Time for the user to answer the permission popup on the TV. Shorter than the diagnostics CLI's own
-    // 60 s limit, so the CLI still explains a popup that was not answered.
+    // Time for the user to answer the permission popup on the TV. The diagnostics CLI sets this (and
+    // connectTimeout) above its own limit, so the CLI's limit fires first and explains an unanswered popup.
     pairTimeout = 45000;
     // How long to wait for the TV to accept a connection. Long enough for the user to answer the permission popup.
     connectTimeout = 30000;

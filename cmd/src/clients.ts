@@ -12,6 +12,12 @@ import {CaptureLog} from './log';
 import {arpLookup, localAddressFor, normalizeMac} from './network';
 import type {DriverId} from './model';
 
+/**
+ * How long the user has to answer the permission popup on the TV. The client's own pairing and connect
+ * timeouts are set above this, so the CLI's limit fires first and the report explains an unanswered popup.
+ */
+export const TV_ANSWER_TIMEOUT_MS = 60 * 1000;
+
 /** Same text as the app shows in Homey, from locales/en.json, with __name__ placeholders filled in. */
 export function translate(key: string, tokens?: Record<string, unknown>): string {
     const value = key.split('.').reduce((node: any, part) => node?.[part], en as any);
@@ -83,8 +89,12 @@ export function createClients(driver: DriverId, ip: string, log: CaptureLog): Cl
     const create = (): any => {
         const common = {device: device as any, config, homeyIpUtil, logger};
         switch (driver) {
-            case 'Samsung':
-                return new SamsungClientImpl({...common, port: 8001, connectionTimeout: 60 * 1000});
+            case 'Samsung': {
+                const client = new SamsungClientImpl({...common, port: 8001, connectionTimeout: 60 * 1000});
+                client.pairTimeout = TV_ANSWER_TIMEOUT_MS + 5000;
+                client.connectTimeout = TV_ANSWER_TIMEOUT_MS + 5000;
+                return client;
+            }
             case 'SamsungEncrypted':
                 return new SamsungEncryptedClientImpl({...common, port: 8001});
             case 'SamsungLegacy':
