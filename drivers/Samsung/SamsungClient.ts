@@ -7,6 +7,14 @@ const WebSocket = require('ws');
 
 const ART_CHANNEL = 'com.samsung.art-app';
 
+// Anyone with the pairing token and network access can control the TV, so it must never reach the log.
+export function redactToken(text: any): any {
+    if (typeof text !== 'string') {
+        return text;
+    }
+    return text.replace(/([?&]token=)[^&\s"]+/g, '$1***').replace(/("token"\s*:\s*")[^"]*"/g, '$1***"');
+}
+
 export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     artRequestTimeout = 10000;
 
@@ -34,13 +42,13 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
 
             ws.on('message', (response: any) => {
                 const message = Buffer.isBuffer(response) ? response.toString() : response;
-                this.logger.verbose('pair: message: ', message);
+                this.logger.verbose('pair: message: ', redactToken(message));
                 const data = JSON.parse(message);
                 ws.close();
 
                 // Got the token
                 if (data.data && data.data.token) {
-                    this.logger.verbose('pair: got token', data.data.token);
+                    this.logger.verbose('pair: got a token');
                     resolve(data.data.token);
                 } else {
                     reject();
@@ -265,7 +273,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
             } else {
                 let tokenAuthSupport = this.config.getSetting(DeviceSettings.tokenAuthSupport);
                 let token = this.config.getSetting(DeviceSettings.token);
-                this.logger.verbose('_connection: tokenAuthSupport:', tokenAuthSupport, ', token:', token);
+                this.logger.verbose('_connection: tokenAuthSupport:', tokenAuthSupport, ', has token:', !!token);
 
                 const hostPort = this.getHostPort(tokenAuthSupport);
                 const uri = this.getWsUri(tokenAuthSupport, token);
@@ -276,18 +284,18 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                     rejectUnauthorized: false,
                 });
 
-                this.logger.verbose('_connection', tokenAuthSupport, token, uri);
+                this.logger.verbose('_connection', tokenAuthSupport, redactToken(uri));
 
                 this.socket
                     .on('message', (response: any) => {
                         const message = Buffer.isBuffer(response) ? response.toString() : response;
-                        this.logger.verbose('WS message: ', message);
+                        this.logger.verbose('WS message: ', redactToken(message));
                         const data = JSON.parse(message);
 
                         if (data.event === 'ms.channel.connect') {
                             if (data.data && data.data.token) {
                                 const token = data.data.token;
-                                this.logger.info(`_connection: got a new token ${token}`);
+                                this.logger.info('_connection: got a new token');
                                 self.config
                                     .setSetting(DeviceSettings.token, token)
                                     .catch((err: any) => this.logger.error(err));
