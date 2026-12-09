@@ -265,6 +265,8 @@ export class BaseDevice extends Homey.Device {
             this.logger.info('turnOnOff: in progress: ' + (onOff ? 'on' : 'off'));
         } catch (err) {
             this.logger.info('turnOnOff: failed: ', err);
+            // End the transition, or every later on/off attempt fails with "in progress" and polling stays paused.
+            this.turning_onoff_process = undefined;
             this.clearOnOffPolling();
             this.clearOnOffTimeout();
             throw err;
