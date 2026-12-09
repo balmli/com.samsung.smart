@@ -28,6 +28,10 @@ export class UPnPNotAvailableError extends Error {
     }
 }
 
+// SOAP requests to the TV give up after this. Without a timeout, a request the TV never answers
+// (e.g. when it powers off mid-request) would never settle and block volume and mute updates.
+export const SOAP_REQUEST_TIMEOUT_MS = 5000;
+
 export interface UPnPClient extends EventEmitter {
     /**
      * Check if the TV is online.
@@ -53,10 +57,15 @@ export interface UPnPClient extends EventEmitter {
     getMute(): Promise<boolean | undefined>;
 
     /**
-     * Set the mute state of the TV.
+     * Set the mute state of the TV. Rejects when the TV does not accept it.
      * @param muted
      */
     setMute(muted: boolean): Promise<void>;
+
+    /**
+     * Whether the TV's RenderingControl service has been found.
+     */
+    isServiceRegistered(): boolean;
 
     /**
      *
@@ -72,6 +81,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     _lastSearch: any;
     _stateReadFailures = 0;
     _stateReadPausedUntil?: number;
+    requestTimeout = SOAP_REQUEST_TIMEOUT_MS;
 
     constructor({config, logger}: {config: SamsungConfig; logger: any}) {
         super();
@@ -156,7 +166,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
         }
     }
 
-    private isServiceRegistered(): boolean {
+    isServiceRegistered(): boolean {
         return !!this._services.get(ST_RENDERINGCONTROL)?.controlURL;
     }
 
@@ -195,6 +205,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
             this.logger.info(`Set mute: ${muted}`);
         } catch (err: any) {
             this.logger.info(`Set mute failed:`, err.message);
+            throw err;
         }
     }
 
@@ -289,6 +300,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
                     SOAPAction: `"${service.serviceType}#${action}"`,
                     'content-type': `text/xml`,
                 },
+                timeout: this.requestTimeout,
             },
             body,
         );

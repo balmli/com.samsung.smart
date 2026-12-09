@@ -56,6 +56,8 @@
       "send_failed": "Sending command to the TV failed (__message__).",
       "connection_timedout": "Connection to TV timed out.",
       "connection_reset": "Connection to TV was reset.",
+      "connection_closed": "The TV closed the connection before accepting it.",
+      "unauthorized": "The TV did not allow the connection. Accept Homey in the permission popup on the TV, or allow it under Device Connection Manager in the TV settings.",
       "token_missing": "The TV needs a secure connection. Enable 'Secure connection' in Adv. settings.",
       "token_error": "The TV needs a secure connection."
     },
