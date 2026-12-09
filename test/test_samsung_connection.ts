@@ -94,13 +94,17 @@ describe("SamsungClientImpl connection", function () {
         sockets[0].close();
     });
 
-    for (const event of ["ms.channel.unauthorized", "ms.channel.timeOut"]) {
+    for (const [event, message] of [
+        ["ms.channel.unauthorized", "errors.conn.unauthorized"],
+        ["ms.channel.timeOut", "errors.conn.connection_timedout"],
+    ]) {
         it(`rejects when the TV answers ${event}, and the next key still works`, async function () {
             const {client, sockets} = createClient();
             const first = client.sendKey("KEY_MUTE");
             await tick();
             sockets[0].receive({event});
-            expect(await outcome(first)).to.match(/^rejected/);
+            expect(await outcome(first)).to.equal(`rejected: ${message}`);
+            expect(sockets[0].closed).to.equal(true);
 
             const second = client.sendKey("KEY_MUTE");
             await tick();
@@ -131,6 +135,35 @@ describe("SamsungClientImpl connection", function () {
         const first = client.sendKey("KEY_MUTE");
         expect(await outcome(first)).to.match(/^rejected: errors.conn.connection_timedout/);
         expect(sockets[0].closed).to.equal(true);
+
+        // The queue moves on: the next key opens a new connection.
+        const second = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[1].connect();
+        expect(await outcome(second)).to.equal("resolved");
+        sockets[1].close();
+    });
+
+    it("a key queued behind a refused connection is sent once the TV accepts", async function () {
+        const {client, sockets} = createClient();
+        const first = client.sendKey("KEY_MUTE");
+        const second = client.sendKey("KEY_VOLUP");
+        await tick();
+        sockets[0].receive({event: "ms.channel.unauthorized"});
+        expect(await outcome(first)).to.match(/^rejected/);
+        await tick();
+        sockets[1].connect();
+        expect(await outcome(second)).to.equal("resolved");
+        expect(sockets[1].sent[0].params.DataOfCmd).to.equal("KEY_VOLUP");
+        sockets[1].close();
+    });
+
+    it("rejects when the socket fails while connecting", async function () {
+        const {client, sockets} = createClient();
+        const first = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[0].emit("error", Object.assign(new Error("connect ECONNREFUSED"), {code: "ECONNREFUSED"}));
+        expect(await outcome(first)).to.match(/^rejected: errors.connection_refused/);
     });
 
     it("ignores messages that are not JSON", async function () {
@@ -138,6 +171,7 @@ describe("SamsungClientImpl connection", function () {
         const result = client.sendKey("KEY_MUTE");
         await tick();
         sockets[0].emit("message", Buffer.from("not json"));
+        sockets[0].emit("message", Buffer.from("null"));
         sockets[0].connect();
         expect(await outcome(result)).to.equal("resolved");
         sockets[0].close();

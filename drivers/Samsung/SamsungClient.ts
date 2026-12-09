@@ -322,6 +322,9 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                             this.logger.info('_connection: invalid message from the TV');
                             return;
                         }
+                        if (!data || typeof data !== 'object') {
+                            return;
+                        }
 
                         if (data.event === 'ms.channel.connect') {
                             if (data.data && data.data.token) {
@@ -363,6 +366,11 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                         failed(msg);
                     })
                     .on('error', (err: any) => {
+                        if (settled) {
+                            // Errors after the connection was accepted or given up are handled by 'close'.
+                            self.logger.verbose('Socket error after connect:', err?.message ?? err);
+                            return;
+                        }
                         if (err.code && err.code === 'ECONNREFUSED') {
                             const msg = self.device?.homey.__('errors.connection_refused', {
                                 address: err.address,
