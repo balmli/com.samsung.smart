@@ -18,6 +18,7 @@ Module._load = originalLoad;
 function createDevice({muted, upnp}: {muted: boolean; upnp?: "ok" | "fails"}) {
     const keys: string[] = [];
     const upnpMute: boolean[] = [];
+    const upnpTried: boolean[] = [];
     const listeners = new Map<string, Function>();
     const device = Object.create(SamsungDevice.prototype);
     device.logger = {
@@ -37,6 +38,7 @@ function createDevice({muted, upnp}: {muted: boolean; upnp?: "ok" | "fails"}) {
     device.upnpClient = {
         isServiceRegistered: () => upnp !== undefined,
         setMute: async (value: boolean) => {
+            upnpTried.push(value);
             if (upnp === "fails") {
                 throw new Error('UPnP command "SetMute" failed: 501 Action Failed');
             }
@@ -44,7 +46,7 @@ function createDevice({muted, upnp}: {muted: boolean; upnp?: "ok" | "fails"}) {
         },
     };
     device.registerCapListeners();
-    return {mute: (value: boolean) => listeners.get("volume_mute")!(value, {}), keys, upnpMute};
+    return {mute: (value: boolean) => listeners.get("volume_mute")!(value, {}), keys, upnpMute, upnpTried};
 }
 
 describe("SamsungDevice volume_mute", function () {
@@ -73,11 +75,18 @@ describe("SamsungDevice volume_mute", function () {
         expect(keys).to.eql([]);
     });
 
-    it("falls back to KEY_MUTE when UPnP rejects the request", async function () {
-        const {mute, keys, upnpMute} = createDevice({muted: false, upnp: "fails"});
+    it("tries UPnP first and falls back to KEY_MUTE when UPnP rejects the request", async function () {
+        const {mute, keys, upnpTried} = createDevice({muted: false, upnp: "fails"});
         await mute(true);
-        expect(upnpMute).to.eql([]);
+        expect(upnpTried).to.eql([true]);
         expect(keys).to.eql(["KEY_MUTE"]);
+    });
+
+    it("does not toggle when UPnP rejects the request and the TV is already in that state", async function () {
+        const {mute, keys, upnpTried} = createDevice({muted: true, upnp: "fails"});
+        await mute(true);
+        expect(upnpTried).to.eql([true]);
+        expect(keys).to.eql([]);
     });
 });
 

@@ -161,7 +161,7 @@ module.exports = class SamsungDevice extends BaseDevice {
                 await this.upnpClient.setMute(muted);
                 return;
             } catch (err) {
-                this.logger.info('setMuted: UPnP failed, using KEY_MUTE', err);
+                this.logger.info('setMuted: UPnP failed', err);
             }
         }
         if (this.getCapabilityValue('volume_mute') === muted) {
