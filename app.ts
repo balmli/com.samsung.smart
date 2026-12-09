@@ -2,8 +2,6 @@ import Homey from 'homey';
 
 import {Logger} from './lib/Logger';
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 class SamsungSmartApp extends Homey.App {
     logger: any;
 
