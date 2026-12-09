@@ -72,13 +72,13 @@ module.exports = class SamsungEncryptedDriver extends BaseDriver {
         session.setHandler('pincode', async (pincode) => {
             try {
                 const pin = pincode.join('');
-                this.logger.info('pincode:', pin, devices);
+                this.logger.info('pincode entered');
 
                 let requestId = await this.samsungEncryptedClient.confirmPin(pin);
                 this.logger.info('pincode requestId:', requestId);
 
                 const identity = await this.samsungEncryptedClient.acknowledgeRequestId(requestId);
-                this.logger.info('pincode identity:', identity);
+                this.logger.info('pincode identity received:', !!identity);
 
                 if (identity) {
                     devices[0].settings[DeviceSettings.identitySessionId] = identity.sessionId;

@@ -268,7 +268,7 @@ module.exports = class SamsungDevice extends BaseDevice {
         try {
             const token = await this.samsungClient.pair();
             await this.config.setSetting(DeviceSettings.token, token).catch((err: any) => this.logger.error(err));
-            this.logger.info(`Pairing: got a new token: ${token}`);
+            this.logger.info('Pairing: got a new token');
         } catch (err) {
             this.pairRetries--;
             if (this.pairRetries > 0) {
