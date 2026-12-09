@@ -16,6 +16,7 @@ Module._load = originalLoad;
 
 function createDevice(pollInterval: any) {
     const scheduled: number[] = [];
+    const cleared: any[] = [];
     const device = Object.create(BaseDevice.prototype);
     device.logger = {
         error: () => undefined,
@@ -25,16 +26,16 @@ function createDevice(pollInterval: any) {
     device.homey = {
         setTimeout: (callback: Function, ms: number) => {
             scheduled.push(ms);
-            return {};
+            return {ms};
         },
-        clearTimeout: () => undefined,
+        clearTimeout: (timer: any) => cleared.push(timer),
     };
     device.getSettings = () => ({poll_interval: pollInterval});
     device.getSetting = () => undefined;
     device.getCapabilityValue = () => false;
     device.getAvailable = () => true;
     device.isDeviceOnline = async () => false;
-    return {device, scheduled};
+    return {device, scheduled, cleared};
 }
 
 describe("BaseDevice power-state polling interval", function () {
@@ -63,10 +64,14 @@ describe("BaseDevice power-state polling interval", function () {
 
     it("stops at once when the setting changes from 10 to 0", function () {
         // Homey calls onSettings before the new value is saved, so the device still reads 10.
-        const {device, scheduled} = createDevice(10);
+        const {device, scheduled, cleared} = createDevice(10);
+        device.schedulePowerStatePolling();
+        expect(scheduled).to.eql([10000]);
 
         device.schedulePowerStatePolling(0);
-        expect(scheduled).to.eql([]);
+        expect(scheduled).to.eql([10000]);
+        expect(cleared).to.eql([{ms: 10000}]);
+        expect(device.powerStatePollingTimeout).to.equal(undefined);
     });
 
     it("runs the first poll after the given delay", function () {
@@ -75,4 +80,22 @@ describe("BaseDevice power-state polling interval", function () {
         device.schedulePowerStatePolling(1);
         expect(scheduled).to.eql([1000]);
     });
+
+    for (const value of [null, undefined, NaN, Infinity, -5]) {
+        it(`keeps polling at the saved interval when given ${value}`, function () {
+            const {device, scheduled} = createDevice(30);
+
+            device.schedulePowerStatePolling(value);
+            expect(scheduled).to.eql([30000]);
+        });
+    }
+
+    for (const [stored, ms] of [[3000000, 1000000], ["abc", 10000], [null, 10000], [-1, 10000]] as [any, number][]) {
+        it(`uses ${ms / 1000} seconds for a stored poll interval of ${stored}`, async function () {
+            const {device, scheduled} = createDevice(stored);
+
+            await device.doPowerStatePolling();
+            expect(scheduled).to.eql([ms]);
+        });
+    }
 });
