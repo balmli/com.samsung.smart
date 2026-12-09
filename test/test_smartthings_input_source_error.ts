@@ -59,4 +59,20 @@ describe("SmartThings set input source errors", function () {
             "errors.smartthings.failed_changing_input_source: Invalid input source (422 Unprocessable Entity)",
         );
     });
+
+    for (const data of [undefined, null]) {
+        it(`shows the status when the error body is ${data}`, async function () {
+            const client = createClient({response: {statusCode: 504, statusMessage: "Gateway Timeout"}, data});
+            expect(await failure(client)).to.equal(
+                "errors.smartthings.failed_changing_input_source:  (504 Gateway Timeout)",
+            );
+        });
+    }
+
+    it("shortens a long text body", async function () {
+        const client = createClient({response: {statusCode: 502, statusMessage: "Bad Gateway"}, data: "x".repeat(500)});
+        expect(await failure(client)).to.equal(
+            `errors.smartthings.failed_changing_input_source: ${"x".repeat(200)} (502 Bad Gateway)`,
+        );
+    });
 });
