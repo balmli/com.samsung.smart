@@ -466,7 +466,7 @@
               "id": "poll_interval",
               "type": "number",
               "min": 0,
-              "max:": 1000,
+              "max": 1000,
               "step": 1,
               "label": {
                 "en": "Polling interval for TV status (s)"
@@ -509,7 +509,7 @@
               "id": "delay_keys",
               "type": "number",
               "min": 1,
-              "max:": 5000,
+              "max": 5000,
               "step": 1,
               "label": {
                 "en": "Delay between keys (ms)"
@@ -520,7 +520,7 @@
               "id": "delay_channel_keys",
               "type": "number",
               "min": 1,
-              "max:": 5000,
+              "max": 5000,
               "step": 1,
               "label": {
                 "en": "Delay between channel keys (ms)"
@@ -625,7 +625,7 @@
               "id": "poll_interval",
               "type": "number",
               "min": 0,
-              "max:": 1000,
+              "max": 1000,
               "step": 1,
               "label": {
                 "en": "Polling interval for TV status (s)"
@@ -657,7 +657,7 @@
               "id": "delay_keys",
               "type": "number",
               "min": 1,
-              "max:": 5000,
+              "max": 5000,
               "step": 1,
               "label": {
                 "en": "Delay between keys (ms)"
@@ -668,7 +668,7 @@
               "id": "delay_channel_keys",
               "type": "number",
               "min": 1,
-              "max:": 5000,
+              "max": 5000,
               "step": 1,
               "label": {
                 "en": "Delay between channel keys (ms)"
@@ -718,7 +718,7 @@
               "id": "poll_interval",
               "type": "number",
               "min": 0,
-              "max:": 1000,
+              "max": 1000,
               "step": 1,
               "label": {
                 "en": "Polling interval for TV status (s)"
@@ -750,7 +750,7 @@
               "id": "delay_keys",
               "type": "number",
               "min": 1,
-              "max:": 5000,
+              "max": 5000,
               "step": 1,
               "label": {
                 "en": "Delay between keys (ms)"
@@ -761,7 +761,7 @@
               "id": "delay_channel_keys",
               "type": "number",
               "min": 1,
-              "max:": 5000,
+              "max": 5000,
               "step": 1,
               "label": {
                 "en": "Delay between channel keys (ms)"
