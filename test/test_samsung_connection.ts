@@ -1,0 +1,145 @@
+import {EventEmitter} from "events";
+import {expect} from "chai";
+
+import {DeviceSettings} from "../lib/types";
+import {HomeyDeviceMock} from "./HomeyDevice";
+import {SamsungClientImpl} from "../drivers/Samsung/SamsungClient";
+
+class FakeSocket extends EventEmitter {
+    readyState = 0;
+    sent: any[] = [];
+    closed = false;
+
+    send(message: string, callback?: (err?: any) => void) {
+        this.sent.push(JSON.parse(message));
+        callback?.();
+    }
+
+    close() {
+        if (!this.closed) {
+            this.closed = true;
+            this.readyState = 3;
+            this.emit("close");
+        }
+    }
+
+    receive(message: any) {
+        this.emit("message", Buffer.from(JSON.stringify(message)));
+    }
+
+    connect() {
+        this.readyState = 1;
+        this.receive({event: "ms.channel.connect", data: {}});
+    }
+}
+
+const silentLogger = {
+    info: () => undefined,
+    verbose: () => undefined,
+    error: () => undefined,
+    debug: () => undefined,
+};
+
+function createClient() {
+    const sockets: FakeSocket[] = [];
+    const settings: Record<string, any> = {
+        [DeviceSettings.ipaddress]: "192.0.2.10",
+        [DeviceSettings.tokenAuthSupport]: true,
+        [DeviceSettings.token]: "12345678",
+    };
+    const config = {
+        getSetting: (key: string) => settings[key],
+        setSetting: async () => undefined,
+    };
+    const device = new HomeyDeviceMock({logger: silentLogger});
+    const client = new SamsungClientImpl({
+        // @ts-ignore
+        device,
+        // @ts-ignore
+        config,
+        port: 8001,
+        // @ts-ignore
+        homeyIpUtil: undefined,
+        logger: silentLogger,
+    });
+    // @ts-ignore
+    client.createWebSocket = () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+    };
+    return {client, sockets};
+}
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+// Settles with the outcome, or 'pending' if the promise has not settled within ms.
+const outcome = (promise: Promise<any>, ms = 200) =>
+    Promise.race([
+        promise.then(
+            () => "resolved",
+            (err: any) => `rejected: ${err instanceof Error ? err.message : err}`,
+        ),
+        new Promise(resolve => setTimeout(() => resolve("pending"), ms)),
+    ]);
+
+describe("SamsungClientImpl connection", function () {
+    it("sends a key after the TV accepts the connection", async function () {
+        const {client, sockets} = createClient();
+        const result = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[0].connect();
+        expect(await outcome(result)).to.equal("resolved");
+        expect(sockets[0].sent[0].params.DataOfCmd).to.equal("KEY_MUTE");
+        sockets[0].close();
+    });
+
+    for (const event of ["ms.channel.unauthorized", "ms.channel.timeOut"]) {
+        it(`rejects when the TV answers ${event}, and the next key still works`, async function () {
+            const {client, sockets} = createClient();
+            const first = client.sendKey("KEY_MUTE");
+            await tick();
+            sockets[0].receive({event});
+            expect(await outcome(first)).to.match(/^rejected/);
+
+            const second = client.sendKey("KEY_MUTE");
+            await tick();
+            expect(sockets).to.have.length(2);
+            sockets[1].connect();
+            expect(await outcome(second)).to.equal("resolved");
+            sockets[1].close();
+        });
+    }
+
+    it("rejects when the TV closes the connection before accepting it", async function () {
+        const {client, sockets} = createClient();
+        const first = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[0].close();
+        expect(await outcome(first)).to.match(/^rejected: errors.conn.connection_closed/);
+
+        const second = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[1].connect();
+        expect(await outcome(second)).to.equal("resolved");
+        sockets[1].close();
+    });
+
+    it("rejects when the TV never answers the connection", async function () {
+        const {client, sockets} = createClient();
+        (client as any).connectTimeout = 50;
+        const first = client.sendKey("KEY_MUTE");
+        expect(await outcome(first)).to.match(/^rejected: errors.conn.connection_timedout/);
+        expect(sockets[0].closed).to.equal(true);
+    });
+
+    it("ignores messages that are not JSON", async function () {
+        const {client, sockets} = createClient();
+        const result = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[0].emit("message", Buffer.from("not json"));
+        sockets[0].connect();
+        expect(await outcome(result)).to.equal("resolved");
+        sockets[0].close();
+    });
+});
