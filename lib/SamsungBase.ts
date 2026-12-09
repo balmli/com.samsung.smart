@@ -13,6 +13,9 @@ import {DeviceSettings} from './types';
 import {SamsungConfig} from './SamsungConfig';
 import {HomeyIpUtil} from './HomeyIpUtil';
 
+// Max number of keys and delays in one "Send list of keys".
+const MAX_KEYS = 100;
+
 export interface SamsungClient {
     /**
      *
@@ -427,32 +430,46 @@ export class SamsungBase implements SamsungClient {
         return Object.assign({}, ...keycodes.map((s: any) => ({[s.id]: s.name})));
     }
 
+    // Parses "Send list of keys": comma-separated keys (any case) and delays in ms, each optionally
+    // repeated with *N. The repeat count is checked before expanding, so a huge count can't block the app.
     _commands(commands: any) {
-        const keyCodeMap = this._keyCodeMap();
-        const cmds = (!Array.isArray(commands) ? [commands] : commands)
-            .map(cmd => cmd.toUpperCase().split(','))
-            .reduce((acc, val) => acc.concat(val), [])
-            .map((cmd: any) => {
-                const times = cmd.split('*');
-                if (times[1]) {
-                    return Array(parseInt(times[1])).fill(times[0]);
+        const keyIds = new Map(Object.keys(this._keyCodeMap()).map(id => [id.toUpperCase(), id]));
+        const cmds: any[] = [];
+        const tokens = (!Array.isArray(commands) ? [commands] : commands).flatMap((cmd: any) => String(cmd).split(','));
+        for (const token of tokens) {
+            const [name, times, ...rest] = token.split('*');
+            let count = 1;
+            if (times !== undefined) {
+                if (rest.length > 0 || !/^\d+$/.test(times) || parseInt(times) < 1) {
+                    throw new Error(this.device?.homey.__('errors.invalid_key', {key: token.toUpperCase()}));
                 }
-                return cmd;
-            })
-            .reduce((acc: any, val: any) => acc.concat(val), [])
-            .map((cmd: any) => (isNaN(cmd) ? cmd : parseFloat(cmd)))
-            .map((cmd: any) => {
-                if (isNaN(cmd) && !(cmd in keyCodeMap)) {
-                    throw new Error(this.device?.homey.__('errors.invalid_key', {key: cmd}));
-                } else if (typeof cmd === 'number' && (cmd < 1.0 || cmd >= 10000)) {
-                    throw new Error(this.device?.homey.__('errors.invalid_delay'));
-                }
-                return cmd;
-            });
-        if (cmds.length > 100) {
-            throw new Error(this.device?.homey.__('errors.invalid_number_of_keys'));
+                count = parseInt(times);
+            }
+            const cmd = this._command(name, keyIds);
+            if (cmds.length + count > MAX_KEYS) {
+                throw new Error(this.device?.homey.__('errors.invalid_number_of_keys'));
+            }
+            for (let i = 0; i < count; i++) {
+                cmds.push(cmd);
+            }
         }
         return cmds;
+    }
+
+    // A key code (returned as defined, e.g. KEY_DNIe) or a delay in ms (returned as a number).
+    private _command(name: string, keyIds: Map<string, string>): string | number {
+        if (name.trim() !== '' && !isNaN(Number(name))) {
+            const delay = parseFloat(name);
+            if (delay < 1.0 || delay >= 10000) {
+                throw new Error(this.device?.homey.__('errors.invalid_delay'));
+            }
+            return delay;
+        }
+        const id = keyIds.get(name.toUpperCase());
+        if (id === undefined) {
+            throw new Error(this.device?.homey.__('errors.invalid_key', {key: name.toUpperCase()}));
+        }
+        return id;
     }
 
     _commandsWithDelays(commands: any, delay?: number) {

@@ -65,6 +65,34 @@ describe("_commands", function () {
             }).to.throw('errors.invalid_number_of_keys');
         });
     });
+    describe("repeat count", function () {
+        it("rejects a huge count without expanding it", function () {
+            // Array(4294967296) can't be created, so expanding first throws a RangeError instead.
+            expect(function () {
+                samsungClient._commands('KEY_UP*4294967296')
+            }).to.throw('errors.invalid_number_of_keys');
+        });
+        it("counts repeats across keys", function () {
+            expect(function () {
+                samsungClient._commands('KEY_UP*60,KEY_DOWN*41')
+            }).to.throw('errors.invalid_number_of_keys');
+        });
+        for (const count of ['abc', '-1', '0', '1.5', '', '2*3']) {
+            it(`rejects the count '${count}' with a validation error`, function () {
+                expect(function () {
+                    samsungClient._commands(`KEY_UP*${count}`)
+                }).to.throw('errors.invalid_key');
+            });
+        }
+        it("repeats delays", function () {
+            expect(samsungClient._commands('KEY_UP,500*2')).to.eql(['KEY_UP', 500, 500]);
+        });
+    });
+    describe("mixed-case key codes", function () {
+        it("accepts KEY_DNIe and KEY_DNSe in any case and sends them as defined", function () {
+            expect(samsungClient._commands('KEY_DNIe,key_dnse,KEY_DNIE')).to.eql(['KEY_DNIe', 'KEY_DNSe', 'KEY_DNIe']);
+        });
+    });
     describe("invalid keys", function () {
         it("invalid key 1", function () {
             expect(function () {
