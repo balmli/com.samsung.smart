@@ -520,9 +520,11 @@ export class SamsungBase implements SamsungClient {
             http[cmd](
                 {
                     uri: url,
+                    // Lower-case names: http.min only keeps a 'content-type' it can find, and otherwise
+                    // sends its own default (application/x-www-form-urlencoded) when there is a body.
                     headers: {
-                        'Content-Type': json ? 'application/json' : 'text/plain',
-                        'Content-Length': Buffer.byteLength(lData),
+                        'content-type': json ? 'application/json' : 'text/plain; charset="utf-8"',
+                        'content-length': Buffer.byteLength(lData),
                     },
                     json: json,
                     timeout: 10000,
