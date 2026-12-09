@@ -12,6 +12,14 @@ import {SmartThingsClient} from './SmartThings';
 
 import {keycodes} from './keys';
 
+// Polling the TV more often than this is not supported.
+const MIN_POLL_INTERVAL = 10;
+// The poll_interval setting's max in the manifest.
+const MAX_POLL_INTERVAL = 1000;
+
+const NAME_NOT_SET = 'notset';
+const MODEL_NAME_UNKNOWN = 'unknown';
+
 export class BaseDevice extends Homey.Device {
     logger: any;
     config!: SamsungConfig;
@@ -25,6 +33,7 @@ export class BaseDevice extends Homey.Device {
     powerStatePollingTimeout?: NodeJS.Timeout;
     protected wakeRetries: number = 0;
     protected deleted?: boolean;
+    protected modelNameFetched?: boolean;
 
     async initDevice(deviceType: string) {
         // @ts-ignore
@@ -99,7 +108,7 @@ export class BaseDevice extends Homey.Device {
         });
 
         this.registerCapabilityListener('volume_mute', async (value, opts) => {
-            return this.samsungClient.sendKey('KEY_MUTE');
+            return this.setMuted(value);
         });
 
         this.registerCapabilityListener('volume_up', async (value, opts) => {
@@ -117,6 +126,11 @@ export class BaseDevice extends Homey.Device {
         this.registerCapabilityListener('channel_down', async (value, opts) => {
             return this.samsungClient.sendKey('KEY_CHDOWN');
         });
+    }
+
+    // KEY_MUTE toggles. The maintained driver overrides this to set the requested state.
+    async setMuted(muted: boolean): Promise<void> {
+        return this.samsungClient.sendKey('KEY_MUTE');
     }
 
     onKeyAutocomplete(query: string, args: any): Promise<FlowCard.ArgumentAutocompleteResults> {
@@ -265,6 +279,8 @@ export class BaseDevice extends Homey.Device {
             this.logger.info('turnOnOff: in progress: ' + (onOff ? 'on' : 'off'));
         } catch (err) {
             this.logger.info('turnOnOff: failed: ', err);
+            // End the transition, or every later on/off attempt fails with "in progress" and polling stays paused.
+            this.turning_onoff_process = undefined;
             this.clearOnOffPolling();
             this.clearOnOffTimeout();
             throw err;
@@ -349,15 +365,31 @@ export class BaseDevice extends Homey.Device {
         }
     }
 
-    schedulePowerStatePolling(polling_interval?: number) {
+    // Seconds between power-state polls from the poll_interval setting: 0 turns polling off, shorter
+    // intervals than MIN_POLL_INTERVAL are raised to it, and longer than MAX_POLL_INTERVAL lowered to it
+    // (a stored value above the manifest limit would otherwise overflow the timer).
+    pollIntervalSeconds(pollInterval: any = this.getSettings().poll_interval): number | undefined {
+        if (pollInterval === 0) {
+            return undefined;
+        }
+        if (typeof pollInterval !== 'number' || !Number.isFinite(pollInterval)) {
+            return MIN_POLL_INTERVAL;
+        }
+        return Math.min(MAX_POLL_INTERVAL, Math.max(MIN_POLL_INTERVAL, pollInterval));
+    }
+
+    // Schedules the next poll. A positive delay (in seconds) runs the next poll after that delay once, and 0
+    // turns polling off. Without a usable delay, the next poll follows the poll_interval setting.
+    schedulePowerStatePolling(delay?: number) {
         this.clearPowerStatePolling();
-        const settings = this.getSettings();
-        if (polling_interval || settings.poll_interval >= 10) {
-            const pollInterval = polling_interval || settings.poll_interval || 10;
-            this.powerStatePollingTimeout = this.homey.setTimeout(
-                this.doPowerStatePolling.bind(this),
-                pollInterval * 1000,
-            );
+        const seconds =
+            delay === 0
+                ? undefined
+                : typeof delay === 'number' && Number.isFinite(delay) && delay > 0
+                  ? Math.min(delay, MAX_POLL_INTERVAL)
+                  : this.pollIntervalSeconds();
+        if (seconds !== undefined) {
+            this.powerStatePollingTimeout = this.homey.setTimeout(this.doPowerStatePolling.bind(this), seconds * 1000);
         }
     }
 
@@ -457,30 +489,45 @@ export class BaseDevice extends Homey.Device {
         }
     }
 
+    // Reads the TV's name and model once per app run, and only stores values the TV actually answered with.
+    // A failed request stores nothing, so the next poll tries again. Placeholders stored by older versions
+    // after a failed request count as missing.
     async shouldFetchModelName() {
-        if (!this.getSetting(DeviceSettings.name) || !this.getSetting(DeviceSettings.modelName)) {
-            let name = 'notset';
-            let modelName = 'unknown';
-            try {
-                const info = await this.samsungClient.getInfo();
-                this.logger.verbose('shouldFetchModelName', info);
-                if (info && info.name) {
-                    name = info.name;
-                }
-                if (info && info.device && info.device.modelName) {
-                    modelName = info.device.modelName;
-                } else if (info && info.device && info.device.ModelName) {
-                    modelName = info.device.ModelName;
-                }
-            } catch (err) {
-                this.logger.info('Fetching device info failed', err);
-            } finally {
-                await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
-                await this.config
-                    .setSetting(DeviceSettings.modelName, modelName)
-                    .catch((err: any) => this.logger.error(err));
-                this.logger.info(`Device settings updated. name: ${name}, modelName: ${modelName}`);
-            }
+        if (this.modelNameFetched) {
+            return;
+        }
+        const isMissing = (value: any) => !value || value === NAME_NOT_SET || value === MODEL_NAME_UNKNOWN;
+        const storedName = this.getSetting(DeviceSettings.name);
+        const storedModelName = this.getSetting(DeviceSettings.modelName);
+        if (!isMissing(storedName) && !isMissing(storedModelName)) {
+            return;
+        }
+
+        let info: any;
+        try {
+            info = await this.samsungClient.getInfo();
+            this.logger.verbose('shouldFetchModelName', info);
+        } catch (err) {
+            this.logger.info('Fetching device info failed', err);
+        }
+        if (!info) {
+            this.logger.info('Fetching device info failed, will try again');
+            return;
+        }
+        this.modelNameFetched = true;
+
+        // Only values the TV answered with are stored, and only where the setting is missing.
+        const name = info.name;
+        const modelName = info.device?.modelName || info.device?.ModelName;
+        if (name && isMissing(storedName)) {
+            await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
+            this.logger.info(`Device settings updated. name: ${name}`);
+        }
+        if (modelName && isMissing(storedModelName)) {
+            await this.config
+                .setSetting(DeviceSettings.modelName, modelName)
+                .catch((err: any) => this.logger.error(err));
+            this.logger.info(`Device settings updated. modelName: ${modelName}`);
         }
     }
 

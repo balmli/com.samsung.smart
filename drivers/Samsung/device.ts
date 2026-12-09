@@ -153,6 +153,24 @@ module.exports = class SamsungDevice extends BaseDevice {
         this.clearOnOffTimeout();
     }
 
+    // KEY_MUTE toggles, so set the requested state with UPnP when the TV supports it. Otherwise only toggle
+    // when the last known state differs from the requested one.
+    async setMuted(muted: boolean): Promise<void> {
+        if (this.upnpClient?.isServiceRegistered()) {
+            try {
+                await this.upnpClient.setMute(muted);
+                return;
+            } catch (err) {
+                this.logger.info('setMuted: UPnP failed', err);
+            }
+        }
+        if (this.getCapabilityValue('volume_mute') === muted) {
+            this.logger.info(`setMuted: already ${muted ? 'muted' : 'unmuted'}`);
+            return;
+        }
+        await this.samsungClient.sendKey('KEY_MUTE');
+    }
+
     // Lets users launch apps that are missing from the list by typing their app ID.
     async onAppAutocomplete(query: string, args: any): Promise<FlowCard.ArgumentAutocompleteResults> {
         const results = await super.onAppAutocomplete(query, args);
