@@ -315,19 +315,18 @@ export class SamsungBase implements SamsungClient {
         await this.sendKey(aKey, 'Release');
     }
 
+    // Sends the keys and delays in order and stops at the first failure, so no key from a failed
+    // Flow reaches the TV later.
     async sendKeys(commands: any, delay?: number): Promise<any> {
         const cmds = this._commandsWithDelays(commands, delay);
-        //this.logger.info('sendKeys', cmds);
-        const queue = new PQueue({concurrency: 1});
-        return queue.addAll(
-            cmds
-                .map((cmd: any) =>
-                    cmd.cmd
-                        ? [() => this.sendKey(cmd.cmd), () => this._delay(cmd.delay)]
-                        : [() => this._delay(cmd.delay)],
-                )
-                .reduce((acc: any, val: any) => acc.concat(val), []),
-        );
+        const results: any[] = [];
+        for (const cmd of cmds) {
+            if (cmd.cmd) {
+                results.push(await this.sendKey(cmd.cmd));
+            }
+            results.push(await this._delay(cmd.delay));
+        }
+        return results;
     }
 
     async setChannel(channel: number): Promise<any> {
