@@ -5,6 +5,10 @@ import {BaseDriver} from '../../lib/BaseDriver';
 import {UPnPClient, UPnPClientImpl} from '../../lib/UPnPClient';
 import {SamsungClientImpl} from './SamsungClient';
 
+// The scan asks up to 250 addresses, so each gets a short time to answer.
+const SCAN_TIMEOUT_MS = 100;
+const TYPED_ADDRESS_TIMEOUT_MS = 2000;
+
 module.exports = class SamsungDriver extends BaseDriver {
     async onInit(): Promise<void> {
         await super.initDriver('Samsung');
@@ -76,7 +80,9 @@ module.exports = class SamsungDriver extends BaseDriver {
                 throw new Error(this.homey.__('pair.valid_ip_address'));
             }
 
-            await this.checkForTV({ipAddress, devices, session});
+            // A single typed address gets the normal timeout. The short scan timeout is too short for a TV
+            // that takes a moment to answer.
+            await this.checkForTV({ipAddress, devices, session, timeout: TYPED_ADDRESS_TIMEOUT_MS});
             // devices also holds TVs found by the search, so return the one at the typed address.
             const device = devices.find(d => d.settings.ipaddress === ipAddress);
             if (!device) {
@@ -95,16 +101,18 @@ module.exports = class SamsungDriver extends BaseDriver {
         ipAddress,
         devices,
         session,
+        timeout = SCAN_TIMEOUT_MS,
     }: {
         ipAddress: string;
         devices: any[];
         session?: PairSession;
+        timeout?: number;
     }): Promise<boolean> {
         this.logger.info('checkForTV', ipAddress);
         let info: any;
         let valid: boolean;
         try {
-            info = await this.samsungClient.getInfo(ipAddress, 100);
+            info = await this.samsungClient.getInfo(ipAddress, timeout);
             valid = this.isValidDevice(info);
         } catch (err: any) {
             // One odd answer must not end the whole search.

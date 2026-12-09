@@ -36,7 +36,18 @@ function startPairing(answers: Record<string, any>) {
     driver.homeyIpUtil = {getHomeyIpAddress: async () => "192.0.2.30"};
     driver.config = {getSetting: () => undefined, setSetting: async () => undefined};
     driver.samsungClient = {
-        getInfo: async (ipAddress: string) => await answers[ipAddress],
+        getInfo: async (ipAddress: string, timeout?: number) => {
+            const answer = answers[ipAddress];
+            // A slow TV answers after 300 ms; a shorter timeout gives up first, like http.min does.
+            if (answer && answer.slow) {
+                await new Promise(resolve => setTimeout(resolve, Math.min(300, timeout ?? 2000)));
+                if ((timeout ?? 2000) < 300) {
+                    throw new Error("timeout");
+                }
+                return answer.slow;
+            }
+            return await answer;
+        },
         modelClass: () => undefined,
     };
     const session = {
@@ -45,7 +56,7 @@ function startPairing(answers: Record<string, any>) {
         emit: () => undefined,
     };
     driver.onPair(session);
-    return {handlers, views};
+    return {handlers, views, driver};
 }
 
 describe("Samsung pairing", function () {
@@ -111,5 +122,25 @@ describe("Samsung pairing", function () {
         let error: any;
         await handlers.get("ip_address_entered")!({ipaddress: "198.51.100.60"}).catch((err: any) => (error = err));
         expect(error?.message).to.equal("pair.no_tvs_on_ip");
+    });
+
+    it("finds a TV at a typed address that takes 300 ms to answer", async function () {
+        const {handlers} = startPairing({
+            "198.51.100.80": {slow: tv("uuid:tv-slow", "Slow TV")},
+        });
+
+        const device = await handlers.get("ip_address_entered")!({ipaddress: "198.51.100.80"});
+        expect(device.data.id).to.equal("uuid:tv-slow");
+    });
+
+    it("the scan keeps its short timeout", async function () {
+        const {handlers, driver} = startPairing({});
+        const timeouts = new Set<number | undefined>();
+        driver.samsungClient.getInfo = async (ipAddress: string, timeout?: number) => {
+            timeouts.add(timeout);
+            return {};
+        };
+        await handlers.get("list_devices")!({});
+        expect([...timeouts]).to.eql([100]);
     });
 });
