@@ -1,0 +1,85 @@
+export {};
+
+const expect = require("chai").expect;
+
+const Module = require("module");
+const originalLoad = Module._load;
+Module._load = function () {
+    const [request] = arguments;
+    if (request === "homey") {
+        return {Driver: class {}};
+    }
+    return originalLoad.apply(this, arguments);
+};
+const SamsungDriver = require("../drivers/Samsung/driver");
+Module._load = originalLoad;
+
+const tv = (id: string, name: string) => ({
+    id,
+    name,
+    device: {modelName: "QE55Q80TAT", FrameTVSupport: "false", TokenAuthSupport: "true"},
+});
+
+// A pairing session with the driver's handlers, and getInfo answers per IP address.
+function startPairing(answers: Record<string, any>) {
+    const handlers = new Map<string, Function>();
+    const views: string[] = [];
+    const driver = Object.create(SamsungDriver.prototype);
+    driver.log = () => undefined;
+    driver.logger = {error: () => undefined, info: () => undefined, verbose: () => undefined};
+    driver.homey = {
+        __: (key: string) => key,
+        setTimeout: () => ({}),
+        clearTimeout: () => undefined,
+    };
+    driver.homeyIpUtil = {getHomeyIpAddress: async () => "192.0.2.30"};
+    driver.config = {getSetting: () => undefined, setSetting: async () => undefined};
+    driver.samsungClient = {
+        getInfo: async (ipAddress: string) => answers[ipAddress],
+        modelClass: () => undefined,
+    };
+    const session = {
+        setHandler: (event: string, handler: Function) => handlers.set(event, handler),
+        showView: (view: string) => views.push(view),
+        emit: () => undefined,
+    };
+    driver.onPair(session);
+    return {handlers, views};
+}
+
+describe("Samsung pairing", function () {
+    it("keeps searching after a device that answers port 8001 without a device object", async function () {
+        const {handlers} = startPairing({
+            "192.0.2.20": {},
+            "192.0.2.21": {name: "Some web service", version: "1"},
+            "192.0.2.40": tv("uuid:tv-a", "Living room"),
+        });
+
+        const devices = await handlers.get("list_devices")!({});
+        expect(devices.map((d: any) => d.data.id)).to.eql(["uuid:tv-a"]);
+    });
+
+    it("returns the TV at the typed address, not one found earlier", async function () {
+        const {handlers} = startPairing({
+            "192.0.2.40": tv("uuid:tv-a", "Living room"),
+            "192.0.2.50": tv("uuid:tv-b", "Bedroom"),
+        });
+
+        await handlers.get("list_devices")!({});
+        const device = await handlers.get("ip_address_entered")!({ipaddress: "192.0.2.50"});
+        expect(device.data.id).to.equal("uuid:tv-b");
+        expect(device.settings.ipaddress).to.equal("192.0.2.50");
+    });
+
+    it("reports no TV when the typed address is not a TV, even if others were found", async function () {
+        const {handlers} = startPairing({
+            "192.0.2.40": tv("uuid:tv-a", "Living room"),
+            "192.0.2.60": {},
+        });
+
+        await handlers.get("list_devices")!({});
+        let error: any;
+        await handlers.get("ip_address_entered")!({ipaddress: "192.0.2.60"}).catch((err: any) => (error = err));
+        expect(error?.message).to.equal("pair.no_tvs_on_ip");
+    });
+});

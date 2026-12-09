@@ -77,11 +77,13 @@ module.exports = class SamsungDriver extends BaseDriver {
             }
 
             await this.checkForTV({ipAddress, devices, session});
-            if (devices.length === 0) {
+            // devices also holds TVs found by the search, so return the one at the typed address.
+            const device = devices.find(d => d.settings.ipaddress === ipAddress);
+            if (!device) {
                 throw new Error(this.homey.__('pair.no_tvs_on_ip'));
             }
 
-            return devices[0];
+            return device;
         });
 
         session.setHandler('disconnect', async () => {
@@ -99,8 +101,17 @@ module.exports = class SamsungDriver extends BaseDriver {
         session?: PairSession;
     }): Promise<boolean> {
         this.logger.info('checkForTV', ipAddress);
-        const info = await this.samsungClient.getInfo(ipAddress, 100);
-        if (info && this.isValidDevice(info) && devices.find(d => d.data.id === info.id) === undefined) {
+        let info: any;
+        let valid: boolean;
+        try {
+            info = await this.samsungClient.getInfo(ipAddress, 100);
+            valid = this.isValidDevice(info);
+        } catch (err: any) {
+            // One odd answer must not end the whole search.
+            this.logger.info('checkForTV failed', ipAddress, err?.message);
+            return false;
+        }
+        if (valid && devices.find(d => d.data.id === info.id) === undefined) {
             this.logger.info('Found TV: ', ipAddress, info);
             devices.push({
                 name: info.name,
@@ -120,9 +131,12 @@ module.exports = class SamsungDriver extends BaseDriver {
         return false;
     }
 
+    // Other HTTP services on port 8001 can answer JSON without a device object: they are not TVs.
     private isValidDevice(info: any) {
         return (
-            info &&
+            !!info &&
+            typeof info.device === 'object' &&
+            info.device !== null &&
             (!info.type || info.type !== 'Samsung Speaker') &&
             this.samsungClient.modelClass(info.device.modelName) === undefined
         );
