@@ -17,6 +17,9 @@ const MIN_POLL_INTERVAL = 10;
 // The poll_interval setting's max in the manifest.
 const MAX_POLL_INTERVAL = 1000;
 
+const NAME_NOT_SET = 'notset';
+const MODEL_NAME_UNKNOWN = 'unknown';
+
 export class BaseDevice extends Homey.Device {
     logger: any;
     config!: SamsungConfig;
@@ -30,6 +33,7 @@ export class BaseDevice extends Homey.Device {
     powerStatePollingTimeout?: NodeJS.Timeout;
     protected wakeRetries: number = 0;
     protected deleted?: boolean;
+    protected modelNameFetched?: boolean;
 
     async initDevice(deviceType: string) {
         // @ts-ignore
@@ -270,6 +274,8 @@ export class BaseDevice extends Homey.Device {
             this.logger.info('turnOnOff: in progress: ' + (onOff ? 'on' : 'off'));
         } catch (err) {
             this.logger.info('turnOnOff: failed: ', err);
+            // End the transition, or every later on/off attempt fails with "in progress" and polling stays paused.
+            this.turning_onoff_process = undefined;
             this.clearOnOffPolling();
             this.clearOnOffTimeout();
             throw err;
@@ -478,30 +484,45 @@ export class BaseDevice extends Homey.Device {
         }
     }
 
+    // Reads the TV's name and model once per app run, and only stores values the TV actually answered with.
+    // A failed request stores nothing, so the next poll tries again. Placeholders stored by older versions
+    // after a failed request count as missing.
     async shouldFetchModelName() {
-        if (!this.getSetting(DeviceSettings.name) || !this.getSetting(DeviceSettings.modelName)) {
-            let name = 'notset';
-            let modelName = 'unknown';
-            try {
-                const info = await this.samsungClient.getInfo();
-                this.logger.verbose('shouldFetchModelName', info);
-                if (info && info.name) {
-                    name = info.name;
-                }
-                if (info && info.device && info.device.modelName) {
-                    modelName = info.device.modelName;
-                } else if (info && info.device && info.device.ModelName) {
-                    modelName = info.device.ModelName;
-                }
-            } catch (err) {
-                this.logger.info('Fetching device info failed', err);
-            } finally {
-                await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
-                await this.config
-                    .setSetting(DeviceSettings.modelName, modelName)
-                    .catch((err: any) => this.logger.error(err));
-                this.logger.info(`Device settings updated. name: ${name}, modelName: ${modelName}`);
-            }
+        if (this.modelNameFetched) {
+            return;
+        }
+        const isMissing = (value: any) => !value || value === NAME_NOT_SET || value === MODEL_NAME_UNKNOWN;
+        const storedName = this.getSetting(DeviceSettings.name);
+        const storedModelName = this.getSetting(DeviceSettings.modelName);
+        if (!isMissing(storedName) && !isMissing(storedModelName)) {
+            return;
+        }
+
+        let info: any;
+        try {
+            info = await this.samsungClient.getInfo();
+            this.logger.verbose('shouldFetchModelName', info);
+        } catch (err) {
+            this.logger.info('Fetching device info failed', err);
+        }
+        if (!info) {
+            this.logger.info('Fetching device info failed, will try again');
+            return;
+        }
+        this.modelNameFetched = true;
+
+        // Only values the TV answered with are stored, and only where the setting is missing.
+        const name = info.name;
+        const modelName = info.device?.modelName || info.device?.ModelName;
+        if (name && isMissing(storedName)) {
+            await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
+            this.logger.info(`Device settings updated. name: ${name}`);
+        }
+        if (modelName && isMissing(storedModelName)) {
+            await this.config
+                .setSetting(DeviceSettings.modelName, modelName)
+                .catch((err: any) => this.logger.error(err));
+            this.logger.info(`Device settings updated. modelName: ${modelName}`);
         }
     }
 
