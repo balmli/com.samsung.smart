@@ -40,8 +40,11 @@ describe("TLS certificate checks", function () {
             return originalLoad.apply(this, arguments);
         };
         try {
-            // "../app" alone would load app.json.
-            require("../app.ts");
+            // "../app" alone would load app.json. Load a fresh copy, so the check can't pass from a cached module.
+            const appPath = require.resolve("../app.ts");
+            delete require.cache[appPath];
+            require(appPath);
+            delete require.cache[appPath];
             expect(process.env.NODE_TLS_REJECT_UNAUTHORIZED).to.equal(undefined);
         } finally {
             Module._load = originalLoad;
