@@ -7,6 +7,14 @@ const WebSocket = require('ws');
 
 const ART_CHANNEL = 'com.samsung.art-app';
 
+// Anyone with the pairing token and network access can control the TV, so it must never reach the log.
+export function redactToken(text: any): any {
+    if (typeof text !== 'string') {
+        return text;
+    }
+    return text.replace(/([?&]token=)[^&\s"]+/g, '$1***').replace(/("token"\s*:\s*")[^"]*"/g, '$1***"');
+}
+
 export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     artRequestTimeout = 10000;
     // Time for the user to answer the permission popup on the TV. Shorter than the diagnostics CLI's own
@@ -62,7 +70,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
 
             ws.on('message', (response: any) => {
                 const message = Buffer.isBuffer(response) ? response.toString() : response;
-                this.logger.verbose('pair: message: ', message);
+                this.logger.verbose('pair: message: ', redactToken(message));
                 let data: any;
                 try {
                     data = JSON.parse(message);
@@ -75,7 +83,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
 
                 // Got the token
                 if (data.data && data.data.token) {
-                    this.logger.verbose('pair: got token', data.data.token);
+                    this.logger.verbose('pair: got a token');
                     finish(undefined, data.data.token);
                 } else {
                     finish(new Error(`no token (${data.event})`));
@@ -297,7 +305,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
             } else {
                 let tokenAuthSupport = this.config.getSetting(DeviceSettings.tokenAuthSupport);
                 let token = this.config.getSetting(DeviceSettings.token);
-                this.logger.verbose('_connection: tokenAuthSupport:', tokenAuthSupport, ', token:', token);
+                this.logger.verbose('_connection: tokenAuthSupport:', tokenAuthSupport, ', has token:', !!token);
 
                 const hostPort = this.getHostPort(tokenAuthSupport);
                 const uri = this.getWsUri(tokenAuthSupport, token);
@@ -306,7 +314,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                 const socket = this.createWebSocket(uri);
                 this.socket = socket;
 
-                this.logger.verbose('_connection', tokenAuthSupport, token, uri);
+                this.logger.verbose('_connection', tokenAuthSupport, redactToken(uri));
 
                 // Settles once: on ms.channel.connect, or with an error. Until then, any other end of the
                 // connection (refused permission, close, no answer) must reject, or the command queue stays blocked.
@@ -344,7 +352,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                 socket
                     .on('message', (response: any) => {
                         const message = Buffer.isBuffer(response) ? response.toString() : response;
-                        this.logger.verbose('WS message: ', message);
+                        this.logger.verbose('WS message: ', redactToken(message));
                         let data: any;
                         try {
                             data = JSON.parse(message);
@@ -359,7 +367,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                         if (data.event === 'ms.channel.connect') {
                             if (data.data && data.data.token) {
                                 const token = data.data.token;
-                                this.logger.info(`_connection: got a new token ${token}`);
+                                this.logger.info('_connection: got a new token');
                                 self.config
                                     .setSetting(DeviceSettings.token, token)
                                     .catch((err: any) => this.logger.error(err));
@@ -455,6 +463,23 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
         });
     }
 
+    // Closes the open connection, so the next command connects with the current settings. The socket's own
+    // close handler clears it; until then a command gets "not open" instead of using the old connection.
+    // A connection still waiting for the TV is settled by its close handler as well.
+    closeConnection() {
+        const socket = this.socket;
+        if (!socket) {
+            return;
+        }
+        this.logger.info('closeConnection');
+        this._clearSocketTimeout();
+        try {
+            socket.close();
+        } catch (err: any) {
+            this.logger.verbose('closeConnection: close failed', err);
+        }
+    }
+
     _addSocketTimeout() {
         this._clearSocketTimeout();
         this.socketTimeout = this.device?.homey.setTimeout(() => this._onSocketTimeout(), this.connectionTimeout);
@@ -484,7 +509,7 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                     } catch (err: any) {
                         return reject(err);
                     }
-                    if (this.socket.readyState !== WebSocket.OPEN) {
+                    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
                         const msg = self.device?.homey.__('errors.conn.readystate_not_open');
                         self.logger.info('Socket not ready:', msg);
                         return reject(msg);

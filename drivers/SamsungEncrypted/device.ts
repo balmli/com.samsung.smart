@@ -30,8 +30,7 @@ module.exports = class SamsungEncryptedDevice extends BaseDevice {
         this.schedulePowerStatePolling(1);
         this.logger.verbose('onInit config:',
             this.config.getSetting(DeviceSettings.ipaddress),
-            this.config.getSetting(DeviceSettings.identitySessionId),
-            this.config.getSetting(DeviceSettings.identityAesKey)
+            'has identity:', !!this.config.getSetting(DeviceSettings.identityAesKey)
         );
         this.logger.verbose(`Device initialized`, this.getData());
     }

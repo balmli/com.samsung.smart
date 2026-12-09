@@ -21,6 +21,13 @@ const SERVICE_TYPES = [ST_RENDERINGCONTROL];
 export const STATE_READ_MAX_FAILURES = 6;
 export const STATE_READ_PAUSE_MS = 10 * 60 * 1000;
 
+export class UPnPNotAvailableError extends Error {
+    constructor(serviceType: string) {
+        super(`Missing service type: ${serviceType}`);
+        this.name = 'UPnPNotAvailableError';
+    }
+}
+
 // SOAP requests to the TV give up after this. Without a timeout, a request the TV never answers
 // (e.g. when it powers off mid-request) would never settle and block volume and mute updates.
 export const SOAP_REQUEST_TIMEOUT_MS = 5000;
@@ -38,7 +45,8 @@ export interface UPnPClient extends EventEmitter {
     getVolume(): Promise<number | undefined>;
 
     /**
-     * Set the volume of the TV.
+     * Set the volume of the TV. Rejects when the TV does not accept it, with an UPnPNotAvailableError
+     * when the RenderingControl service has not been found.
      * @param volume
      */
     setVolume(volume: number): Promise<void>;
@@ -63,6 +71,11 @@ export interface UPnPClient extends EventEmitter {
      *
      */
     search(): Promise<void>;
+
+    /**
+     * Forget the found services and search again on the next search(), e.g. after the IP address changed.
+     */
+    reset(): void;
 }
 
 export class UPnPClientImpl extends EventEmitter implements UPnPClient {
@@ -73,6 +86,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
     _lastSearch: any;
     _stateReadFailures = 0;
     _stateReadPausedUntil?: number;
+    private _refreshingLocation = false;
     requestTimeout = SOAP_REQUEST_TIMEOUT_MS;
 
     constructor({config, logger}: {config: SamsungConfig; logger: any}) {
@@ -138,6 +152,7 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
             this.logger.info(`Set volume: ${volume}`);
         } catch (err: any) {
             this.logger.info(`Set volume failed:`, err.message);
+            throw err;
         }
     }
 
@@ -211,6 +226,14 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
         }
     }
 
+    reset() {
+        this.logger.info('UPnP reset');
+        this._services.clear();
+        this._lastSearch = undefined;
+        this._stateReadFailures = 0;
+        this._stateReadPausedUntil = undefined;
+    }
+
     private async _onResponse(msg: any, rinfo: any) {
         if (rinfo.address && rinfo.address === this.config.getSetting(DeviceSettings.ipaddress)) {
             this.logger.debug('SSDP', msg, rinfo);
@@ -224,6 +247,23 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
                 if (!this._services.get(st)?.controlURL) {
                     // Allow the next search answer to try again.
                     this._services.delete(st);
+                }
+            } else {
+                const service = this._services.get(st);
+                if (service?.controlURL && location && service.location !== location && !this._refreshingLocation) {
+                    // The TV moved, e.g. to a new port or address: replace the service once the new one is read.
+                    this.logger.info(`SSDP: ${st} moved to ${location}`);
+                    this._refreshingLocation = true;
+                    try {
+                        await this._fetchServicesFromLocation(location, st);
+                        if (this._services.get(st)?.location === location) {
+                            // Failures at the old address must not pause reads at the new one.
+                            this._stateReadFailures = 0;
+                            this._stateReadPausedUntil = undefined;
+                        }
+                    } finally {
+                        this._refreshingLocation = false;
+                    }
                 }
             }
         }
@@ -273,8 +313,9 @@ export class UPnPClientImpl extends EventEmitter implements UPnPClient {
 
     private async soapRequest(serviceType: any, action: any, args: any): Promise<any> {
         const service = this._services.get(serviceType);
-        if (!service) {
-            throw new Error(`Missing service type: ${serviceType}`);
+        // While the service description is being fetched, a placeholder without controlURL is stored.
+        if (!service?.controlURL) {
+            throw new UPnPNotAvailableError(serviceType);
         }
         const uri = `${service.url}${service.controlURL}`;
         const body = `<?xml version="1.0" encoding="utf-8"?>

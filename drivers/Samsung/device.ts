@@ -191,7 +191,13 @@ module.exports = class SamsungDevice extends BaseDevice {
         newSettings: object;
         changedKeys: string[];
     }): Promise<string | void> {
+        if (changedKeys.includes('ipaddress') || changedKeys.includes('tokenAuthSupport')) {
+            // An open connection keeps using the old address or protocol.
+            (this.samsungClient as SamsungClientImpl).closeConnection();
+        }
         if (changedKeys.includes('ipaddress')) {
+            // Volume control (UPnP) would keep using the service found at the old address.
+            this.upnpClient.reset();
             // @ts-ignore
             this.checkIPAddress(newSettings.ipaddress);
             // @ts-ignore
@@ -262,7 +268,7 @@ module.exports = class SamsungDevice extends BaseDevice {
         try {
             const token = await this.samsungClient.pair();
             await this.config.setSetting(DeviceSettings.token, token).catch((err: any) => this.logger.error(err));
-            this.logger.info(`Pairing: got a new token: ${token}`);
+            this.logger.info('Pairing: got a new token');
         } catch (err) {
             this.pairRetries--;
             if (this.pairRetries > 0) {
