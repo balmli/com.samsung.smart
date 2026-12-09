@@ -95,7 +95,8 @@ describe("UPnPClient state read pause", function () {
         for (let i = 0; i < STATE_READ_MAX_FAILURES; i++) {
             await client.getVolume();
         }
-        await client.setVolume(10);
+        // setVolume rejects on failure, but is still sent while state reads are paused.
+        await client.setVolume(10).catch(() => undefined);
         expect(requests()).to.eql(STATE_READ_MAX_FAILURES + 1);
     });
 });
