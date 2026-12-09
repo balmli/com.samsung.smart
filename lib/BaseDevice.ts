@@ -488,17 +488,19 @@ export class BaseDevice extends Homey.Device {
         }
         this.modelNameFetched = true;
 
-        const name = info.name || NAME_NOT_SET;
-        const modelName = info.device?.modelName || info.device?.ModelName || MODEL_NAME_UNKNOWN;
-        if (isMissing(storedName) && name !== storedName) {
+        // Only values the TV answered with are stored, and only where the setting is missing.
+        const name = info.name;
+        const modelName = info.device?.modelName || info.device?.ModelName;
+        if (name && isMissing(storedName)) {
             await this.config.setSetting(DeviceSettings.name, name).catch((err: any) => this.logger.error(err));
+            this.logger.info(`Device settings updated. name: ${name}`);
         }
-        if (isMissing(storedModelName) && modelName !== storedModelName) {
+        if (modelName && isMissing(storedModelName)) {
             await this.config
                 .setSetting(DeviceSettings.modelName, modelName)
                 .catch((err: any) => this.logger.error(err));
+            this.logger.info(`Device settings updated. modelName: ${modelName}`);
         }
-        this.logger.info(`Device settings updated. name: ${name}, modelName: ${modelName}`);
     }
 
     async fetchState() {
