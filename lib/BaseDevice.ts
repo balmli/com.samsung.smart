@@ -12,6 +12,9 @@ import {SmartThingsClient} from './SmartThings';
 
 import {keycodes} from './keys';
 
+// Polling the TV more often than this is not supported.
+const MIN_POLL_INTERVAL = 10;
+
 export class BaseDevice extends Homey.Device {
     logger: any;
     config!: SamsungConfig;
@@ -349,15 +352,25 @@ export class BaseDevice extends Homey.Device {
         }
     }
 
-    schedulePowerStatePolling(polling_interval?: number) {
+    // Seconds between power-state polls from the poll_interval setting: 0 turns polling off,
+    // and shorter intervals than MIN_POLL_INTERVAL are raised to it.
+    pollIntervalSeconds(pollInterval: any = this.getSettings().poll_interval): number | undefined {
+        if (pollInterval === 0) {
+            return undefined;
+        }
+        if (typeof pollInterval !== 'number' || !Number.isFinite(pollInterval)) {
+            return MIN_POLL_INTERVAL;
+        }
+        return Math.max(MIN_POLL_INTERVAL, pollInterval);
+    }
+
+    // Schedules the next poll. A delay (in seconds) runs the next poll after that delay once, and 0 turns
+    // polling off. Without a delay, the next poll follows the poll_interval setting.
+    schedulePowerStatePolling(delay?: number) {
         this.clearPowerStatePolling();
-        const settings = this.getSettings();
-        if (polling_interval || settings.poll_interval >= 10) {
-            const pollInterval = polling_interval || settings.poll_interval || 10;
-            this.powerStatePollingTimeout = this.homey.setTimeout(
-                this.doPowerStatePolling.bind(this),
-                pollInterval * 1000,
-            );
+        const seconds = delay === undefined ? this.pollIntervalSeconds() : delay > 0 ? delay : undefined;
+        if (seconds !== undefined) {
+            this.powerStatePollingTimeout = this.homey.setTimeout(this.doPowerStatePolling.bind(this), seconds * 1000);
         }
     }
 
