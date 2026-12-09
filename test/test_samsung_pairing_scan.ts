@@ -36,7 +36,7 @@ function startPairing(answers: Record<string, any>) {
     driver.homeyIpUtil = {getHomeyIpAddress: async () => "192.0.2.30"};
     driver.config = {getSetting: () => undefined, setSetting: async () => undefined};
     driver.samsungClient = {
-        getInfo: async (ipAddress: string) => answers[ipAddress],
+        getInfo: async (ipAddress: string) => await answers[ipAddress],
         modelClass: () => undefined,
     };
     const session = {
@@ -81,15 +81,35 @@ describe("Samsung pairing", function () {
         expect(device.settings.ipaddress).to.equal("192.0.2.50");
     });
 
+    it("returns a typed TV that the search did not find", async function () {
+        const {handlers} = startPairing({
+            "198.51.100.70": tv("uuid:tv-c", "Office"),
+        });
+
+        const device = await handlers.get("ip_address_entered")!({ipaddress: "198.51.100.70"});
+        expect(device.data.id).to.equal("uuid:tv-c");
+    });
+
+    it("keeps searching when the info request throws for one address", async function () {
+        const {handlers} = startPairing({
+            "192.0.2.20": Promise.reject(new Error("boom")),
+            "192.0.2.40": tv("uuid:tv-a", "Living room"),
+        });
+
+        const devices = await handlers.get("list_devices")!({});
+        expect(devices.map((d: any) => d.data.id)).to.eql(["uuid:tv-a"]);
+    });
+
     it("reports no TV when the typed address is not a TV, even if others were found", async function () {
+        // The typed address is outside the searched network, so the search itself works on old code too.
         const {handlers} = startPairing({
             "192.0.2.40": tv("uuid:tv-a", "Living room"),
-            "192.0.2.60": {},
+            "198.51.100.60": {},
         });
 
         await handlers.get("list_devices")!({});
         let error: any;
-        await handlers.get("ip_address_entered")!({ipaddress: "192.0.2.60"}).catch((err: any) => (error = err));
+        await handlers.get("ip_address_entered")!({ipaddress: "198.51.100.60"}).catch((err: any) => (error = err));
         expect(error?.message).to.equal("pair.no_tvs_on_ip");
     });
 });
