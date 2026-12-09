@@ -5,8 +5,8 @@ import vm from "vm";
 const expect = require("chai").expect;
 
 // Runs the inline script of the pairing view with a fake Homey and DOM, and presses Submit.
-async function submitIpAddress({emitError, emitResult, createDevice}: {emitError?: any; emitResult?: any; createDevice: () => Promise<any>}) {
-    const html = fs.readFileSync(path.join(__dirname, "../drivers/Samsung/pair/ip_address.html"), "utf8");
+async function submitIpAddress({driver = "Samsung", emitError, emitResult, createDevice}: {driver?: string; emitError?: any; emitResult?: any; createDevice: () => Promise<any>}) {
+    const html = fs.readFileSync(path.join(__dirname, `../drivers/${driver}/pair/ip_address.html`), "utf8");
     const script = html.match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)![1];
     const alerts: any[] = [];
     let done = false;
@@ -56,5 +56,18 @@ describe("Samsung pairing view: enter IP address", function () {
             createDevice: () => Promise.resolve({}),
         });
         expect(alerts).to.eql(["pair.no_tvs_on_ip"]);
+    });
+});
+
+describe("Samsung Legacy pairing view: enter IP address", function () {
+    it("shows why the TV could not be added", async function () {
+        const error = new Error("This device has already been added");
+        const {alerts, done} = await submitIpAddress({
+            driver: "SamsungLegacy",
+            emitResult: {name: "TV", data: {id: "x"}},
+            createDevice: () => Promise.reject(error),
+        });
+        expect(alerts).to.eql([error]);
+        expect(done()).to.equal(false);
     });
 });
