@@ -53,6 +53,7 @@
     "connection_unknown": "Connection to TV failed (__message__)",
     "conn": {
       "readystate_not_open": "Connection to TV not open.",
+      "invalid_ip_address": "The IP address in the device settings is not valid.",
       "send_failed": "Sending command to the TV failed (__message__).",
       "connection_timedout": "Connection to TV timed out.",
       "connection_reset": "Connection to TV was reset.",

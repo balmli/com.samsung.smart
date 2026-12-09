@@ -210,9 +210,18 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     }
 
     protected createWebSocket(uri: string): any {
-        return new WebSocket(uri, {
-            rejectUnauthorized: false,
-        });
+        try {
+            return new WebSocket(uri, {
+                rejectUnauthorized: false,
+            });
+        } catch (err: any) {
+            // ws puts the whole URI, token included, in the error (e.g. "Invalid URL: wss://...&token=...").
+            this.logger.info('createWebSocket failed', redactToken(err?.message));
+            if (err instanceof SyntaxError || /Invalid URL/.test(err?.message)) {
+                throw new Error(this.device?.homey.__('errors.conn.invalid_ip_address'));
+            }
+            throw new Error(redactToken(err?.message ?? String(err)));
+        }
     }
 
     private sendArtRequest(request: Record<string, any>): Promise<any> {
@@ -550,7 +559,9 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
     }
 
     private getHostPort(tokenAuthSupport: boolean) {
-        return `${tokenAuthSupport ? 'wss' : 'ws'}://${this.config.getSetting(DeviceSettings.ipaddress)}:${tokenAuthSupport ? 8002 : 8001}`;
+        // A space before or after the address (easy to type in the settings) would make the URI invalid.
+        const ipAddress = String(this.config.getSetting(DeviceSettings.ipaddress) ?? '').trim();
+        return `${tokenAuthSupport ? 'wss' : 'ws'}://${ipAddress}:${tokenAuthSupport ? 8002 : 8001}`;
     }
 
     private getWsUri(tokenAuthSupport: boolean, token?: string, channel = 'samsung.remote.control') {
