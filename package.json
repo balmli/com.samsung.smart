@@ -41,7 +41,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tsconfig/node24": "^24.0.6",
-    "@types/chai": "^4.3.20",
+    "@types/chai": "^5.2.3",
     "@types/homey": "npm:homey-apps-sdk-v3-types@^0.3.12",
     "@types/mocha": "^10.0.10",
     "@types/node": "^24.19.4",
