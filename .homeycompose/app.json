@@ -1,7 +1,7 @@
 {
   "id": "com.samsung.smart",
   "version": "2.3.3",
-  "compatibility": ">=8.1.2",
+  "compatibility": ">=12.9.0",
   "sdk": 3,
   "brandColor": "#206ADF",
   "name": {
