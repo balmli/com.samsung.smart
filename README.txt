@@ -4,7 +4,6 @@ To be able to turn the TV on, it must support wake-on-lan / wake-on-wireless.
 
 For more information, click on the community link.
 
-
 Device: Samsung:
 
 For newer TVs, that respond to http://TV-IP-ADDRESS:8001/api/v2/
@@ -16,7 +15,6 @@ For H, HU, J, JU and JS models from 2014 and 2015, that respond to http://TV-IP-
 Device: Samsung (legacy):
 
 For TVs from 2013 or before, that respond to port 55000.
-
 
 Disclaimer:
 
