@@ -47,6 +47,7 @@ Useful root commands:
 - `lib/BaseDriver.ts` contains common driver initialization.
 - `lib/UPnPClient.ts` controls volume where TVs expose the UPnP service.
 - `lib/SmartThings.ts` provides optional SmartThings input-source control.
+- `lib/InputSources.ts` holds the fixed input-source list (HDMI 1-4, TV) that "Set input source" sends as remote control keys without SmartThings, and maps SmartThings source ids in existing Flows to those keys.
 - `lib/SamsungConfig.ts` and `lib/types.ts` define settings access and shared types.
 - `drivers/Samsung/` contains the maintained modern client, Homey device, driver, pairing view, settings, and assets.
 - `drivers/SamsungEncrypted/` and `drivers/SamsungLegacy/` contain retained, unmaintained protocol implementations.

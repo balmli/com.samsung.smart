@@ -33,6 +33,7 @@
     "missing_mac_address": "Unable to wake up device. The MAC address is missing.",
     "invalid_channel_number": "Invalid channel number",
     "invalid_key": "Invalid key: __key__",
+    "input_source_unsupported": "The input source __input_source__ needs SmartThings. Enable SmartThings in Adv. settings or choose the input source again.",
     "invalid_delay": "Delay must be between 1 and 9999",
     "invalid_number_of_keys": "Max 100 keys are supported",
     "frame_is_not_supported": "Frame is not supported",

@@ -11,6 +11,7 @@ import {DeviceSettings} from './types';
 import {SmartThingsClient} from './SmartThings';
 
 import {keycodes} from './keys';
+import {KEY_INPUT_SOURCES, isKeyInputSource, keyForInputSource} from './InputSources';
 
 // Polling the TV more often than this is not supported.
 const MIN_POLL_INTERVAL = 10;
@@ -177,24 +178,41 @@ export class BaseDevice extends Homey.Device {
     }
 
     async onInputSourceAutocomplete(query: string, args: any): Promise<FlowCard.ArgumentAutocompleteResults> {
-        let inputSources = await this.smartThingsClient.getStInputSources();
-        return Promise.resolve(
-            (inputSources === undefined ? [] : inputSources)
-                .map((is: any) => {
-                    return {
-                        id: is,
-                        name: is,
-                    };
-                })
-                .filter((result: any) => {
-                    return result.name.toLowerCase().indexOf(query.toLowerCase()) > -1;
-                })
-                .sort((a: {name: string}, b: {name: string}) => {
-                    if (a.name.toLowerCase() < b.name.toLowerCase()) return -1;
-                    if (a.name.toLowerCase() > b.name.toLowerCase()) return 1;
-                    return 0;
-                }),
-        );
+        let inputSources: {id: string; name: string}[] = [];
+        if (this.isSmartThingsEnabled()) {
+            const stInputSources = await this.smartThingsClient.getStInputSources();
+            if (Array.isArray(stInputSources)) {
+                inputSources = stInputSources.map((is: any) => ({id: is, name: is}));
+            }
+        }
+        if (inputSources.length === 0) {
+            inputSources = KEY_INPUT_SOURCES.map(is => ({...is}));
+        }
+        return inputSources
+            .filter((result: any) => {
+                return result.name.toLowerCase().indexOf(query.toLowerCase()) > -1;
+            })
+            .sort((a: {name: string}, b: {name: string}) => {
+                if (a.name.toLowerCase() < b.name.toLowerCase()) return -1;
+                if (a.name.toLowerCase() > b.name.toLowerCase()) return 1;
+                return 0;
+            });
+    }
+
+    /**
+     * Select an input source from the "Set input source" Flow card. Sources from the fixed list are sent as
+     * remote control keys. Other ids come from SmartThings: they use SmartThings while it is enabled, and the
+     * matching key otherwise.
+     */
+    async setInputSource(input_source: string): Promise<void> {
+        if (!isKeyInputSource(input_source) && this.isSmartThingsEnabled()) {
+            return this.setStInputSource(input_source);
+        }
+        const key = keyForInputSource(input_source);
+        if (!key) {
+            throw new Error(this.homey.__('errors.input_source_unsupported', {input_source}));
+        }
+        return this.samsungClient.sendKey(key);
     }
 
     setStInputSource(input_source: string) {
