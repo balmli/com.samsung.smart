@@ -40,12 +40,13 @@ const silentLogger = {
     debug: () => undefined,
 };
 
-function createClient() {
+function createClient(overrides: Record<string, any> = {}) {
     const sockets: FakeSocket[] = [];
     const settings: Record<string, any> = {
         [DeviceSettings.ipaddress]: "192.0.2.10",
         [DeviceSettings.tokenAuthSupport]: true,
         [DeviceSettings.token]: "12345678",
+        ...overrides,
     };
     const config = {
         getSetting: (key: string) => settings[key],
@@ -96,7 +97,7 @@ describe("SamsungClientImpl connection", function () {
 
     for (const [event, message] of [
         ["ms.channel.unauthorized", "errors.conn.unauthorized"],
-        ["ms.channel.timeOut", "errors.conn.connection_timedout"],
+        ["ms.channel.timeOut", "errors.conn.not_accepted"],
     ]) {
         it(`rejects when the TV answers ${event}, and the next key still works`, async function () {
             const {client, sockets} = createClient();
@@ -114,6 +115,34 @@ describe("SamsungClientImpl connection", function () {
             sockets[1].close();
         });
     }
+
+    // ws reports the TV's close without a status code (1005) as an error.
+    const close1005 = () => new RangeError("Invalid WebSocket frame: invalid status code 1005");
+
+    for (const [name, overrides, message] of [
+        ["secure connection is off", {[DeviceSettings.tokenAuthSupport]: false, [DeviceSettings.token]: undefined}, "errors.conn.token_missing"],
+        ["secure connection is on but there is no token", {[DeviceSettings.token]: undefined}, "errors.conn.not_accepted"],
+        ["the stored token is refused", {}, "errors.conn.token_error"],
+    ] as [string, Record<string, any>, string][]) {
+        it(`rejects a close with code 1005 when ${name}`, async function () {
+            const {client, sockets} = createClient(overrides);
+            const first = client.sendKey("KEY_MUTE");
+            await tick();
+            sockets[0].emit("error", close1005());
+            expect(await outcome(first)).to.equal(`rejected: ${message}`);
+            sockets[0].close();
+        });
+    }
+
+    it("tells the user to accept Homey when the TV answers ms.channel.timeOut and then closes with 1005", async function () {
+        const {client, sockets} = createClient({[DeviceSettings.token]: undefined});
+        const first = client.sendKey("KEY_MUTE");
+        await tick();
+        sockets[0].receive({event: "ms.channel.timeOut"});
+        sockets[0].emit("error", close1005());
+        expect(await outcome(first)).to.equal("rejected: errors.conn.not_accepted");
+        sockets[0].close();
+    });
 
     it("rejects when the TV closes the connection before accepting it", async function () {
         const {client, sockets} = createClient();

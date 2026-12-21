@@ -399,8 +399,10 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                             self.logger.info(`Socket unauthorized:`, msg);
                             failed(msg);
                         } else if (data.event === 'ms.channel.timeOut') {
-                            const msg = self.device?.homey.__('errors.conn.connection_timedout');
-                            self.logger.info(`Socket timeout:`, msg);
+                            // The TV did not show, or nobody answered, its question to allow Homey. Some TVs
+                            // answer at once when Homey is denied or blocked in Device Connection Manager.
+                            const msg = self.device?.homey.__('errors.conn.not_accepted');
+                            self.logger.info(`Socket not accepted:`, msg);
                             failed(msg);
                         } else if (data.event === 'ed.installedApp.get') {
                             try {
@@ -460,11 +462,13 @@ export class SamsungClientImpl extends SamsungBase implements SamsungClient {
                             self.logger.info(`Socket connection reset:`, msg);
                             failed(msg);
                         } else if (err.toString().indexOf('invalid status code 1005') >= 0) {
-                            if (
-                                !this.config.getSetting(DeviceSettings.tokenAuthSupport) ||
-                                !this.config.getSetting(DeviceSettings.token)
-                            ) {
+                            if (!this.config.getSetting(DeviceSettings.tokenAuthSupport)) {
                                 const msg = self.device?.homey.__('errors.conn.token_missing');
+                                self.logger.info(`Socket token:`, msg);
+                                failed(msg);
+                            } else if (!this.config.getSetting(DeviceSettings.token)) {
+                                // Secure connection is on, but the TV has not given Homey a token yet.
+                                const msg = self.device?.homey.__('errors.conn.not_accepted');
                                 self.logger.info(`Socket token:`, msg);
                                 failed(msg);
                             } else {

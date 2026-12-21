@@ -59,6 +59,7 @@
       "connection_reset": "Connection to TV was reset.",
       "connection_closed": "The TV closed the connection before accepting it.",
       "unauthorized": "The TV did not allow the connection. Accept Homey in the permission popup on the TV, or allow it under Device Connection Manager in the TV settings.",
+      "not_accepted": "The TV did not accept Homey. Turn on the TV and choose Allow when it asks about Homey, or allow Homey under Settings > General > External Device Manager > Device Connection Manager on the TV. Then try again.",
       "token_missing": "The TV needs a secure connection. Enable 'Secure connection' in Adv. settings.",
       "token_error": "The TV needs a secure connection."
     },
