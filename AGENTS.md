@@ -46,7 +46,6 @@ Useful root commands:
 - `lib/BaseDevice.ts` owns shared Homey capabilities, polling, power transitions, migration, and device lifecycle behavior.
 - `lib/BaseDriver.ts` contains common driver initialization.
 - `lib/UPnPClient.ts` controls volume where TVs expose the UPnP service.
-- `lib/SmartThings.ts` provides optional SmartThings input-source control.
 - `lib/SamsungConfig.ts` and `lib/types.ts` define settings access and shared types.
 - `drivers/Samsung/` contains the maintained modern client, Homey device, driver, pairing view, settings, and assets.
 - `drivers/SamsungEncrypted/` and `drivers/SamsungLegacy/` contain retained, unmaintained protocol implementations.
@@ -66,13 +65,14 @@ The current candidate issues cover:
 - lifecycle and power state: app-running triggers, false power transitions, polling disabling or stalling, and transitions stuck in progress;
 - power commands and connectivity: unreliable Wake-on-LAN, power-off turning a TV on, and secure-connection pairing failures;
 - Flow and feature gaps: missing change-channel support, a Frame Art Mode condition, and Frame power off only toggling Art Mode;
-- integrations and media control: incomplete installed-app discovery, SmartThings input-source failures, unavailable volume setting, and unauthorized YouTube launch.
+- integrations and media control: incomplete installed-app discovery, unavailable volume setting, and unauthorized YouTube launch.
 
 Before implementing any task, prove the reported bug with a focused regression test that fails for the expected reason. If automated reproduction is impossible, implementation is allowed only when the defect is otherwise certain from deterministic code, manifest, protocol, or reproduced hardware evidence. Document that evidence in the task and GitHub issue. If neither standard is met, keep the item as an investigation and do not change production code or claim it as fixed.
 
 ## Protocol and device invariants
 
-- Preserve the separation between Samsung remote control, UPnP volume control, Wake-on-LAN power-on, and SmartThings input control. They have different availability and failure modes.
+- Preserve the separation between Samsung remote control, UPnP volume control, and Wake-on-LAN power-on. They have different availability and failure modes.
+- SmartThings support was removed in 2.4.0 (issue #79): personal access tokens created after 30 December 2024 expire after 24 hours, and OAuth needs a paid plan. Do not add SmartThings back. The `set_input_source` Flow card stays deprecated with its run listener registered, so existing Flows get a clear error instead of breaking.
 - Keep wire formats, pairing, ports, and model-specific behavior in the relevant driver client. Put truly shared behavior in `lib/` only after checking its impact on retained drivers.
 - When changing the `SamsungClient` interface, update every implementation required for compilation, but do not otherwise modify retained driver behavior without explicit approval.
 - Preserve command validation: supported key codes, at most 100 expanded keys, and explicit delays between 1 and 9999 milliseconds.
@@ -106,7 +106,7 @@ Before implementing any task, prove the reported bug with a focused regression t
 
 ## Security and privacy
 
-- Never commit SmartThings tokens, Samsung pairing tokens, npm or GitHub tokens, device identifiers, MAC addresses, IP addresses, captured traffic, populated `env.json`, or diagnostic data identifying a user's home.
+- Never commit Samsung pairing tokens, npm or GitHub tokens, device identifiers, MAC addresses, IP addresses, captured traffic, populated `env.json`, or diagnostic data identifying a user's home.
 - Never log authentication tokens or complete credential-bearing URLs. Redact secrets in diagnostics and fixtures.
 - Do not broaden TLS bypasses, network permissions, or remote access behavior without an explicit requirement and explanation.
 - Tests must not contact a contributor's TV, Samsung account, Homey, or LAN by default. Mock network and Homey APIs for deterministic unit tests.

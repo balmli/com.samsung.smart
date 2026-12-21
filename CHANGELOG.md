@@ -2,6 +2,11 @@
 
 Release notes for the Samsung SmartTV app, newest first.
 
+#### 2.4.0
+
+- Removed the SmartThings connection and its settings, because SmartThings tokens created after 30 December 2024 stop working after 24 hours
+- "Set input source" is no longer supported and is hidden for new Flows. Existing Flows with it show an error that explains what to use instead: "Send key" with `KEY_HDMI` (next HDMI input) or `KEY_SOURCE` (source menu)
+
 #### 2.3.3
 
 - Fixed the on/off state and volume not updating for Samsung TVs after version 2.3.2

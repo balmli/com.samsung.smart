@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.samsung.smart",
-  "version": "2.3.3",
+  "version": "2.4.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "brandColor": "#206ADF",
@@ -276,6 +276,7 @@
       },
       {
         "id": "set_input_source",
+        "deprecated": true,
         "title": {
           "en": "Set input source"
         },
@@ -283,7 +284,7 @@
           "en": "Set input source to [[input_source]]"
         },
         "hint": {
-          "en": "Use this action to select the input source (HDMI1, HDMI2, etc.). It requires that the SmartThings API has been enabled in Adv. settings."
+          "en": "No longer supported. Use \"Send key\" with KEY_HDMI or KEY_SOURCE instead."
         },
         "args": [
           {
@@ -527,36 +528,6 @@
                 "en": "Delay between channel keys (ms)"
               },
               "value": 1250
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "SmartThings"
-          },
-          "children": [
-            {
-              "id": "smartthings",
-              "type": "checkbox",
-              "label": {
-                "en": "SmartThings API"
-              },
-              "value": false,
-              "hint": {
-                "en": "Check this to enable the SmartThings API.  Your TV must be logged on to your Samsung account."
-              }
-            },
-            {
-              "id": "smartthings_token",
-              "type": "text",
-              "label": {
-                "en": "API Token"
-              },
-              "value": "",
-              "hint": {
-                "en": "Obtain an API key from https://account.smartthings.com/tokens."
-              }
             }
           ]
         }

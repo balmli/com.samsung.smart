@@ -85,14 +85,7 @@
     "app": {
       "start_youtube": "Unable to start YouTube (__message__)."
     },
-    "smartthings": {
-      "not_enabled": "The SmartThings API is not enabled in Adv. settings.",
-      "no_token": "The SmartThings API token is not set in Adv. settings.",
-      "incorrect_token": "The API token must be set correctly.",
-      "failed_fetching_devices": "Unable to fetch devices (__statusCode__ __statusMessage__)",
-      "no_tvs": "Found no TVs with the SmartThings API.",
-      "failed_changing_input_source": "Changing input source failed: __message__ (__statusCode__ __statusMessage__)"
-    }
+    "input_source_removed": "Set input source is no longer supported, because it needed the SmartThings API. Use \"Send key\" with KEY_HDMI (next HDMI input) or KEY_SOURCE (source menu) instead."
   },
   "flow": {
     "custom_app_id": "Custom app ID"

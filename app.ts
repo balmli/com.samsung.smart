@@ -74,7 +74,7 @@ class SamsungSmartApp extends Homey.App {
 
         this.homey.flow
             .getActionCard('set_input_source')
-            .registerRunListener(args => args.device.setStInputSource(args.input_source.id))
+            .registerRunListener(args => args.device.setInputSource(args.input_source?.id))
             .getArgument('input_source')
             .registerAutocompleteListener((query, args) => args.device.onInputSourceAutocomplete(query, args));
 
