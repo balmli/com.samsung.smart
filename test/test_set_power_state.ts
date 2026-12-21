@@ -418,7 +418,6 @@ describe("SamsungDevice power transitions", function () {
         device.migrate = async () => undefined;
         device.registerCapListeners = async () => undefined;
         device.schedulePowerStatePolling = () => undefined;
-        device.initSmartThings = async () => undefined;
         device.config = {
             getSetting: () => undefined,
         };

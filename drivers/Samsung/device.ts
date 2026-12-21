@@ -1,6 +1,5 @@
 import {DeviceSettings} from '../../lib/types';
 import {BaseDevice} from '../../lib/BaseDevice';
-import {SmartThingsClientImpl} from '../../lib/SmartThings';
 import {SamsungClientImpl} from './SamsungClient';
 import {customAppIdResult} from '../../lib/customAppId';
 import {FlowCard} from 'homey';
@@ -26,14 +25,8 @@ module.exports = class SamsungDevice extends BaseDevice {
             homeyIpUtil: this.homeyIpUtil,
             logger: this.logger,
         });
-        this.smartThingsClient = new SmartThingsClientImpl({
-            device: this,
-            config: this.config,
-            logger: this.logger,
-        });
 
         this.schedulePowerStatePolling(1);
-        await this.initSmartThings();
         this.logger.verbose(`Device initialized`, this.getData());
     }
 
@@ -222,11 +215,6 @@ module.exports = class SamsungDevice extends BaseDevice {
                 }, 1000);
             }
         }
-        if (changedKeys.includes('smartthings') || changedKeys.includes('smartthings_token')) {
-            this.homey.setTimeout(() => {
-                this.initSmartThings();
-            }, 1000);
-        }
     }
 
     async onDeviceOnline() {
@@ -297,12 +285,5 @@ module.exports = class SamsungDevice extends BaseDevice {
         } catch (err) {
             this.logger.info('refreshAppList ERROR', err);
         }
-    }
-
-    // SmartThings
-
-    isSmartThingsEnabled() {
-        const settings = this.getSettings();
-        return settings.smartthings && settings.smartthings_token && settings.smartthings_token.length > 0;
     }
 };
