@@ -16,8 +16,9 @@
     "en": ["samsung", "smarttv", "tv"]
   },
   "images": {
-    "large": "/assets/images/large.png",
-    "small": "/assets/images/small.png"
+    "large": "/assets/images/large.jpg",
+    "xlarge": "/assets/images/xlarge.jpg",
+    "small": "/assets/images/small.jpg"
   },
   "permissions": [],
   "author": {
