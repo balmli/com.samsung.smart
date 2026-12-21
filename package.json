@@ -35,7 +35,7 @@
     "node-ssdp-lite": "0.2.0",
     "p-queue": "10.0.0",
     "wake_on_lan": "1.0.0",
-    "ws": "8.23.1",
+    "ws": "8.23.2",
     "xml2json-light": "1.0.6"
   },
   "devDependencies": {
