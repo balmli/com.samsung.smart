@@ -1,17 +1,24 @@
-# Dependabot: weekly grouped npm updates, monthly GitHub Actions updates.
+# Dependabot: daily check for npm updates, monthly GitHub Actions updates.
+# New versions of our own @balmli packages get a PR within a day, other packages after 7 days.
 version: 2
 updates:
     - package-ecosystem: npm
       directory: /
       schedule:
-          interval: weekly
-          day: monday
-          time: '06:00'
+          interval: cron
+          cronjob: '0 6 * * *'
           timezone: Europe/Oslo
+      # Always write the new version in package.json, not only in package-lock.json.
+      versioning-strategy: increase
       open-pull-requests-limit: 3
       cooldown:
           default-days: 7
+          # Our own packages do not wait.
+          exclude: ['@balmli/*']
       groups:
+          # Must be first: a package goes into the first group that it matches.
+          own-packages:
+              patterns: ['@balmli/*']
           production:
               dependency-type: production
               update-types: [minor, patch]
