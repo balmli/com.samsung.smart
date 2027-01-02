@@ -23,10 +23,25 @@ module.exports = class SamsungDriver extends BaseDriver {
     async onPair(session: PairSession): Promise<void> {
         let devices: any[] = [];
         let stopSearch = false;
+        let sessionClosed = false;
+
+        // Homey rejects calls on a closed pairing session, and the session can also close during the call.
+        const updateSession = async (update: () => unknown): Promise<void> => {
+            if (sessionClosed) {
+                return;
+            }
+            try {
+                await update();
+            } catch (err: any) {
+                this.logger.info('Updating the pairing session failed', err?.message);
+            }
+        };
+        const onFound = () => void updateSession(() => session.emit('list_devices', devices));
+
         const upnpClient: UPnPClient = new UPnPClientImpl({config: this.config, logger: this.logger});
         upnpClient.on('device', async (event: any) => {
             this.logger.info(`UPnP device found: ${event.ip_address})`);
-            await this.checkForTV({ipAddress: event.ip_address, devices, session});
+            await this.checkForTV({ipAddress: event.ip_address, devices, onFound});
         });
 
         session.setHandler('list_devices', async data => {
@@ -50,20 +65,20 @@ module.exports = class SamsungDriver extends BaseDriver {
                     if (stopSearch) {
                         break;
                     }
-                    await this.checkForTV({ipAddress: ipAddrPrefix + i, devices, session});
+                    await this.checkForTV({ipAddress: ipAddrPrefix + i, devices, onFound});
                 }
                 for (let i = 2; i < 255; i++) {
                     if (stopSearch) {
                         break;
                     }
                     if (i < first || i > last) {
-                        await this.checkForTV({ipAddress: ipAddrPrefix + i, devices, session});
+                        await this.checkForTV({ipAddress: ipAddrPrefix + i, devices, onFound});
                     }
                 }
                 this.homey.clearTimeout(searchTimeout);
 
                 if (devices.length === 0) {
-                    session.showView('ip_address');
+                    void updateSession(() => session.showView('ip_address'));
                 } else {
                     return devices;
                 }
@@ -82,7 +97,7 @@ module.exports = class SamsungDriver extends BaseDriver {
 
             // A single typed address gets the normal timeout. The short scan timeout is too short for a TV
             // that takes a moment to answer.
-            await this.checkForTV({ipAddress, devices, session, timeout: TYPED_ADDRESS_TIMEOUT_MS});
+            await this.checkForTV({ipAddress, devices, onFound, timeout: TYPED_ADDRESS_TIMEOUT_MS});
             // devices also holds TVs found by the search, so return the one at the typed address.
             const device = devices.find(d => d.settings.ipaddress === ipAddress);
             if (!device) {
@@ -93,6 +108,7 @@ module.exports = class SamsungDriver extends BaseDriver {
         });
 
         session.setHandler('disconnect', async () => {
+            sessionClosed = true;
             stopSearch = true;
         });
     }
@@ -100,12 +116,12 @@ module.exports = class SamsungDriver extends BaseDriver {
     async checkForTV({
         ipAddress,
         devices,
-        session,
+        onFound,
         timeout = SCAN_TIMEOUT_MS,
     }: {
         ipAddress: string;
         devices: any[];
-        session?: PairSession;
+        onFound?: () => void;
         timeout?: number;
     }): Promise<boolean> {
         this.logger.info('checkForTV', ipAddress);
@@ -133,7 +149,7 @@ module.exports = class SamsungDriver extends BaseDriver {
                     tokenAuthSupport: info.device.TokenAuthSupport === 'true',
                 },
             });
-            session?.emit('list_devices', devices);
+            onFound?.();
             return true;
         }
         return false;
